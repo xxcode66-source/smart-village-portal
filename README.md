@@ -1,0 +1,120 @@
+# Smart Village Portal
+
+Sistem Informasi Manajemen & Pelayanan Desa Terintegrasi berbasis **Next.js (App Router) + TypeScript + Tailwind CSS + Framer Motion + Prisma ORM + MySQL (XAMPP)**. NIK 16 digit adalah pusat data (Single Source of Truth) yang menghubungkan kependudukan, bansos, PBB multi-SPPT, persuratan, e-arsip, dan jadwal desa.
+
+> Desa: **Kasomalang Kulon, Kecamatan Kasomalang, Kabupaten Subang** — 3 dusun, 7 RW, 29 RT (Dusun 1: RW 1–2; Dusun 2: RW 3 & 6; Dusun 3: RW 4, 5, 7; rincian RT di `src/lib/wilayah.ts`). Identitas ini tampil di portal publik & kop surat, diatur lewat `.env`.
+
+## Cara tercepat: MODE DEMO tanpa XAMPP (data contoh) ⭐
+
+Tidak perlu XAMPP/MySQL sama sekali untuk mencoba. Database demo adalah
+satu file SQLite (`prisma/demo.db`) yang dibuat + diisi data dummy
+otomatis (12 penduduk contoh, bansos, PBB, surat, jadwal — semua fiktif).
+
+1. Unzip `smart-village-portal.zip`, buka terminal di foldernya.
+   Pastikan Node.js terpasang (`node -v`).
+2. Jalankan:
+
+   ```bash
+   npm install     # sekali saja
+   npm run demo    # setup database contoh + seed + server, satu perintah
+   ```
+
+3. Buka http://localhost:3000 — login perangkat desa `admin` / `admin123`,
+   atau warga `3200000000000001` / `warga123` (akun dummy lain di tabel bawah).
+   Cek database: http://localhost:3000/api/health → `"database": "terhubung"`.
+4. Berhenti: `Ctrl+C` di terminal. Jalankan lagi kapan pun dengan `npm run demo`
+   (data contoh tidak digandakan). Mau mulai bersih: hapus `prisma/demo.db`,
+   lalu `npm run demo` lagi.
+
+Catatan mode demo: backup `.sql` belum berlaku (database-nya file
+`prisma/demo.db`, salin file itu saja); skema MySQL produksi
+(`prisma/schema.prisma`) tidak diubah — skema demo dibuat otomatis di
+`prisma/schema.demo.prisma`. **Kalau sudah oke dan mau pindah ke XAMPP:**
+jalankan `npm run xampp:setup` dulu (generate ulang client MySQL), lalu
+ikuti langkah XAMPP di bawah. Data demo tidak ikut pindah — database MySQL
+di-seed ulang / diisi data asli lewat import CSV.
+
+## Menjalankan di lokal (XAMPP di laptop Anda)
+
+XAMPP berjalan di **laptop Anda sendiri** — tim kantor tidak bisa menyalakannya dari jauh.
+Yang **wajib menyala hanya MySQL**; Apache hanya diperlukan kalau Anda mau membuka phpMyAdmin.
+
+1. Unzip `smart-village-portal.zip`, buka foldernya, lalu buka terminal di folder itu
+   (Windows: klik kanan folder → *Open in Terminal*, atau `cd` ke foldernya).
+   Pastikan Node.js sudah terpasang (`node -v`).
+2. Buka **XAMPP Control Panel**, klik **Start** pada **MySQL** (Apache opsional, untuk phpMyAdmin di http://localhost/phpmyadmin).
+3. Salin `.env.example` menjadi `.env`. Untuk XAMPP bawaan (user `root`, password kosong) isinya sudah pas;
+   **ganti `AUTH_SECRET`** dengan teks acak panjang Anda sendiri.
+4. Install & siapkan database (sekali saja; database `smart_village` dibuat otomatis oleh Prisma):
+
+   ```bash
+   npm install
+   npx prisma generate
+   npx prisma migrate dev --name init   # atau: npx prisma db push
+   npx prisma db seed
+   ```
+
+5. Jalankan aplikasi:
+
+   ```bash
+   npm run dev
+   ```
+
+   Buka http://localhost:3000 — cek koneksi database di http://localhost:3000/api/health
+   (`"database": "terhubung"` berarti MySQL XAMPP sudah nyambung).
+6. Login perangkat desa pakai akun dummy di bawah, lalu **ganti passwordnya** sebelum data asli masuk.
+
+### Kalau bermasalah
+
+- **`database: belum terhubung` / error koneksi Prisma** — MySQL di XAMPP belum Start, atau `DATABASE_URL` di `.env` tidak cocok (password root XAMPP Anda mungkin tidak kosong; sesuaikan).
+- **Port 3306 bentrok** — MySQL lain sudah jalan di laptop; matikan salah satu, atau ganti port MySQL XAMPP dan sesuaikan `DATABASE_URL`.
+- **Port 3000 bentrok** — jalankan `npm run dev -- -p 3001` lalu buka http://localhost:3001.
+- **Login ditolak "terlalu banyak percobaan" (429)** — rate limit tahap 2; tunggu ±15 menit. Itu memang pengaman, bukan error.
+
+## Tahap 2 — siap data asli & pengaman
+
+- **Rate limit** login perangkat desa, login warga, daftar warga, dan cek NIK publik (per IP + per username/NIK, balas 429 + `Retry-After`). Hitungan in-memory: pas untuk 1 instance lokal; kalau nanti multi-instance, pindahkan ke Redis/database.
+- **Import CSV penduduk** di `/admin/penduduk` (Super Admin/Kadus): unduh template → isi di Excel (kolom NIK/No. KK wajib format **Text** agar 16 digit utuh) → simpan CSV → upload. Maks 500 baris/file, pemisah koma atau titik-koma. Setiap baris divalidasi (NIK/KK 16 digit, tanggal `YYYY-MM-DD`, kombinasi dusun/RW/RT sesuai struktur Kasomalang Kulon, wilayah akses pengimpor); baris bermasalah/duplikat dilewati dan dilaporkan per baris, data lama tidak ditimpa.
+- **Export CSV penduduk** dari halaman yang sama — hanya wilayah akses Anda (RT hanya RT-nya, dst.), tercatat di audit log.
+- **`/api/health`** — cek aplikasi + koneksi MySQL tanpa membocorkan kredensial.
+
+## Akun dummy hasil seed (WAJIB diganti sebelum dipakai beneran)
+
+| Gerbang | Username / NIK | Password | Akses |
+|---|---|---|---|
+| Perangkat desa | `admin` | `admin123` | SUPER_ADMIN — semua modul + backup .sql |
+| Perangkat desa | `kades` | `kades123` | KADES — baca & monitoring |
+| Perangkat desa | `kadus1` / `kadus2` / `kadus3` | `kadus123` | KADUS — masing-masing Dusun 1/2/3 |
+| Perangkat desa | `rw1` / `rw3` / `rw4` | `rw12345` | RW — contoh RW 1, 3, 4 |
+| Perangkat desa | `rt1-1` | `rt12345` | RT — Dusun 1 RW 001 RT 001 |
+| Warga | `3200000000000001` | `warga123` | Budi Santoso (dummy) |
+
+Seed juga berisi 12 penduduk dummy, bansos (PBI-KIS/PKH/BPNT/BLT-DD), 4 SPPT PBB dengan histori 2019–2026 (termasuk tunggakan 2020 dan SPPT atas nama pemilik lama), 1 surat selesai, jadwal, dan contoh arsip. Semua NIK/nama dummy dan fiktif.
+
+## Modul
+
+- **Portal publik `/`** — profil desa, statistik penduduk (animated counter), transparansi realisasi PBB, agenda desa, cek NIK terbatas (NIK tersensor, mis. `320000000000****`).
+- **Perangkat desa `/login-admin` → `/admin`** — dashboard + grafik PBB per tahun, data penduduk, **Citizen 360°** (biodata/KK, histori surat, aset & matriks PBB 2019–sekarang, bansos, log perubahan), PBB multi-SPPT (cari via NIK/nama pemilik/nama WP SPPT/NOP, catat pelunasan per tahun, cetak tanda terima), persuratan (auto-fill biodata dari NIK, nomor otomatis per kode klasifikasi, preview kop surat, cetak/PDF A4), e-arsip (upload PDF/Office maks 10 MB), jadwal, pengajuan perubahan data, backup `.sql` (Super Admin).
+- **Warga `/login-warga`, `/daftar-warga` → `/warga/dashboard`** — daftar divalidasi NIK + tanggal lahir terhadap data penduduk; profil & anggota KK, status bansos, daftar NOP + status PBB per tahun, ajukan surat & pantau status, usulkan pembaruan data.
+
+## Keamanan & privasi
+
+- RBAC difilter **di server**: KADUS/RW/RT hanya melihat wilayahnya (akun terbatas tanpa wilayah = tidak melihat apa-apa, fail-closed). NIK penuh hanya untuk perangkat desa; publik selalu tersensor dan tidak menampilkan bansos/PBB per orang.
+- Sesi JWT (cookie httpOnly), password di-hash bcrypt. Login/daftar/cek publik dibatasi rate limit (429 bila percobaan berlebihan). Warga hanya bisa mengakses data NIK-nya sendiri (dari sesi, bukan parameter URL).
+- Perubahan data warga memakai whitelist field (NIK/No. KK tidak bisa diubah warga) dan baru diterapkan setelah disetujui perangkat desa.
+- Backup memakai `mysqldump` (password lewat env `MYSQL_PWD`, bukan argumen). Di Windows, tambahkan `C:\xampp\mysql\bin` ke PATH agar tombol backup bekerja; alternatifnya export via phpMyAdmin.
+- Jangan commit `.env`. Ganti semua password dummy dan `AUTH_SECRET` sebelum data asli masuk.
+
+## Struktur
+
+```
+prisma/schema.prisma   # 12 model: users, akun_warga, penduduk, bansos_warga,
+                       # pbb_sppt, pbb_kepemilikan, pbb_tagihan_tahunan,
+                       # surat_keluar, arsip_dokumen, jadwal_desa,
+                       # pengajuan_perubahan_data, activity_logs
+prisma/seed.ts         # data dummy lengkap
+src/lib/               # prisma client, auth JWT, RBAC wilayah, format
+src/app/api/           # auth 2 gerbang, publik, penduduk, pbb, surat,
+                       # arsip, jadwal, pengajuan, warga, admin
+src/app/               # portal publik, login, dashboard warga & admin
+```

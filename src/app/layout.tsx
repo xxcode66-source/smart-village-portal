@@ -1,0 +1,20 @@
+import type { Metadata } from "next";
+import "./globals.css";
+import { NAMA_DESA } from "@/lib/format";
+
+export const metadata: Metadata = {
+  title: `Smart Village Portal — ${NAMA_DESA}`,
+  description: "Sistem Informasi Manajemen & Pelayanan Desa Terintegrasi",
+};
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="id">
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+      </head>
+      <body>{children}</body>
+    </html>
+  );
+}

@@ -1,0 +1,17 @@
+export const rupiah = (n: number) =>
+  new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(n);
+
+export const tanggal = (d: string | Date) =>
+  new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "long", year: "numeric" }).format(new Date(d));
+
+export const tanggalWaktu = (d: string | Date) =>
+  new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(d));
+
+/** 3200000000000001 -> 320000000000**** (12 digit tampil, 4 disensor). */
+export const sensorNik = (nik: string) => (nik.length >= 12 ? nik.slice(0, 12) + "****" : "****");
+
+export const TAHUN_PBB = Array.from({ length: new Date().getFullYear() - 2019 + 1 }, (_, i) => 2019 + i);
+
+export const NAMA_DESA = process.env.NEXT_PUBLIC_NAMA_DESA || "Desa Kasomalang Kulon";
+export const KECAMATAN = process.env.NEXT_PUBLIC_KECAMATAN || "Kecamatan Kasomalang";
+export const KABUPATEN = process.env.NEXT_PUBLIC_KABUPATEN || "Kabupaten Subang";

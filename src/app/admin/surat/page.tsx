@@ -1,0 +1,137 @@
+"use client";
+import { useEffect, useState } from "react";
+import { ShellAdmin, Kartu, Loading, ErrorBox, StatusBadge, api } from "@/components/ui";
+import { tanggal, NAMA_DESA, KECAMATAN, KABUPATEN } from "@/lib/format";
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+const JENIS = [
+  ["Surat Keterangan Domisili", "470"], ["Surat Keterangan Usaha", "510"], ["SKTM", "460"],
+  ["Surat Keterangan Kelahiran", "474"], ["Surat Keterangan Kematian", "474"],
+  ["Surat Pengantar Nikah", "474"], ["SK Kepala Desa", "140"], ["Lainnya", "470"],
+] as const;
+
+export default function SuratPage() {
+  const [data, setData] = useState<any>(null);
+  const [error, setError] = useState("");
+  const [pesan, setPesan] = useState("");
+  const [form, setForm] = useState({ jenisSurat: JENIS[0][0] as string, kodeKlasifikasi: JENIS[0][1] as string, nikPemohon: "", perihal: "", keperluan: "" });
+  const [pemohon, setPemohon] = useState<any>(null);
+  const [preview, setPreview] = useState<any>(null);
+
+  async function muat() {
+    try { setData(await api("/api/surat")); setError(""); }
+    catch (e) { setError(e instanceof Error ? e.message : "Gagal memuat."); }
+  }
+  useEffect(() => { muat(); }, []);
+
+  async function cariPemohon(nik: string) {
+    setForm((f) => ({ ...f, nikPemohon: nik }));
+    if (/^\d{16}$/.test(nik)) {
+      try { const d = await api<any>(`/api/penduduk/${nik}`); setPemohon(d.penduduk); }
+      catch { setPemohon(null); }
+    } else setPemohon(null);
+  }
+
+  async function buat(e: React.FormEvent) {
+    e.preventDefault(); setPesan("");
+    try {
+      const d = await api<any>("/api/surat", { method: "POST", body: JSON.stringify(form) });
+      setPesan(`Surat terbit dengan nomor ${d.surat.nomorSurat}.`);
+      setPreview({ ...d.surat, pemohon });
+      muat();
+    } catch (err) { setPesan(err instanceof Error ? err.message : "Gagal membuat surat."); }
+  }
+
+  async function proses(id: number, status: string) {
+    setPesan("");
+    try {
+      const d = await api<any>("/api/surat", { method: "PATCH", body: JSON.stringify({ id, status }) });
+      setPesan(status === "SELESAI" ? `Selesai. Nomor surat: ${d.surat.nomorSurat}` : "Status diubah ke DIPROSES.");
+      muat();
+    } catch (err) { setPesan(err instanceof Error ? err.message : "Gagal memproses."); }
+  }
+
+  return (
+    <ShellAdmin judul="Persuratan & SK">
+      {pesan && <p className="no-print mb-4 rounded-xl bg-teal-50 p-3 text-sm text-teal-900">{pesan}</p>}
+      {error && <ErrorBox pesan={error} />}
+
+      {preview && (
+        <div className="card print-area mb-6">
+          <div className="border-b-4 border-double border-slate-800 pb-3 text-center">
+            <p className="text-sm font-semibold tracking-wide uppercase">Pemerintah {KABUPATEN}</p>
+            <p className="text-sm uppercase">{KECAMATAN}</p>
+            <p className="text-xl font-extrabold uppercase">{NAMA_DESA}</p>
+          </div>
+          <h2 className="mt-6 text-center font-extrabold underline">{preview.jenisSurat.toUpperCase()}</h2>
+          <p className="text-center text-sm">Nomor: {preview.nomorSurat ?? "-"}</p>
+          <div className="mx-auto mt-6 max-w-2xl space-y-3 text-sm leading-relaxed">
+            <p>Yang bertanda tangan di bawah ini, Kepala {NAMA_DESA}, menerangkan bahwa:</p>
+            {preview.pemohon ? (
+              <table className="ml-6"><tbody>
+                {[["Nama", preview.pemohon.namaLengkap], ["NIK", preview.pemohon.nik], ["Tempat/Tgl Lahir", `${preview.pemohon.tempatLahir}, ${tanggal(preview.pemohon.tanggalLahir)}`], ["Pekerjaan", preview.pemohon.pekerjaan], ["Alamat", preview.pemohon.alamatLengkap]].map(([k, v]) => <tr key={k}><td className="pr-4">{k}</td><td>: {v}</td></tr>)}
+              </tbody></table>
+            ) : <p className="ml-6">{preview.perihal}</p>}
+            <p>{preview.isiSuratJson?.keperluan ? `Surat keterangan ini dibuat untuk keperluan: ${preview.isiSuratJson.keperluan}.` : "Demikian surat keterangan ini dibuat untuk dipergunakan sebagaimana mestinya."}</p>
+          </div>
+          <div className="mx-auto mt-10 max-w-2xl text-right text-sm">
+            <p>{NAMA_DESA}, {tanggal(new Date())}</p>
+            <p className="mt-1">Kepala Desa</p>
+            <p className="mt-16 font-bold underline">( ______________________ )</p>
+            <p className="text-xs text-slate-500">Tanda tangan basah & stempel</p>
+          </div>
+          <div className="no-print mt-6 flex justify-center gap-2">
+            <button className="btn" onClick={() => window.print()}>Cetak / Simpan PDF</button>
+            <button className="btn-ghost" onClick={() => setPreview(null)}>Tutup Preview</button>
+          </div>
+        </div>
+      )}
+
+      <div className="no-print grid gap-4 lg:grid-cols-5">
+        <div className="lg:col-span-2">
+          <Kartu>
+            <h2 className="font-bold">Buat Surat (Nomor Otomatis)</h2>
+            <form onSubmit={buat} className="mt-3 grid gap-3">
+              <div><label className="label">Jenis Surat</label>
+                <select className="input" value={form.jenisSurat} onChange={(e) => { const j = JENIS.find(([n]) => n === e.target.value); setForm({ ...form, jenisSurat: e.target.value, kodeKlasifikasi: j?.[1] ?? "470" }); }}>
+                  {JENIS.map(([n]) => <option key={n}>{n}</option>)}
+                </select></div>
+              <div><label className="label">Kode Klasifikasi</label><input className="input" value={form.kodeKlasifikasi} onChange={(e) => setForm({ ...form, kodeKlasifikasi: e.target.value })} /></div>
+              <div><label className="label">NIK Pemohon (auto-fill biodata)</label>
+                <input className="input" inputMode="numeric" maxLength={16} placeholder="Kosongkan untuk SK umum" value={form.nikPemohon} onChange={(e) => cariPemohon(e.target.value.replace(/\D/g, ""))} />
+                {pemohon && <p className="mt-1 text-xs font-semibold text-teal-700">✓ {pemohon.namaLengkap} — {pemohon.dusun} RT {pemohon.rt}/RW {pemohon.rw}</p>}
+                {form.nikPemohon.length === 16 && !pemohon && <p className="mt-1 text-xs text-red-600">NIK tidak ditemukan / di luar wilayah Anda.</p>}
+              </div>
+              <div><label className="label">Perihal</label><input className="input" value={form.perihal} onChange={(e) => setForm({ ...form, perihal: e.target.value })} required /></div>
+              <div><label className="label">Keperluan</label><input className="input" value={form.keperluan} onChange={(e) => setForm({ ...form, keperluan: e.target.value })} /></div>
+              <button className="btn">Terbitkan Surat</button>
+            </form>
+          </Kartu>
+        </div>
+        <div className="lg:col-span-3">
+          <Kartu>
+            <h2 className="mb-3 font-bold">Antrean & Riwayat Surat</h2>
+            {!data && <Loading />}
+            {data && (data.surat.length === 0 ? <p className="text-sm text-slate-500">Belum ada surat.</p> : (
+              <ul className="divide-y divide-slate-100 text-sm">
+                {data.surat.map((s: any) => (
+                  <li key={s.id} className="py-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span><strong>{s.jenisSurat}</strong><span className="block text-slate-500">{s.nomorSurat ?? "belum bernomor"} · {s.pemohon ? `${s.pemohon.namaLengkap} (${s.pemohon.nik})` : "SK umum"} · {tanggal(s.createdAt)}</span></span>
+                      <StatusBadge status={s.statusPengajuan} />
+                    </div>
+                    <div className="mt-2 flex gap-2">
+                      {s.statusPengajuan === "DIAJUKAN_WARGA" && <button className="btn-ghost !px-3 !py-1.5 text-xs" onClick={() => proses(s.id, "DIPROSES")}>Proses</button>}
+                      {s.statusPengajuan !== "SELESAI" && <button className="btn !px-3 !py-1.5 text-xs" onClick={() => proses(s.id, "SELESAI")}>Selesaikan + Nomor</button>}
+                      <button className="btn-ghost !px-3 !py-1.5 text-xs" onClick={() => setPreview(s)}>Preview / Cetak</button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            ))}
+          </Kartu>
+        </div>
+      </div>
+    </ShellAdmin>
+  );
+}

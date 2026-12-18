@@ -1,0 +1,24 @@
+@import "tailwindcss";
+
+@theme {
+  --color-emerald-deep: #064e3b;
+  --color-teal-deep: #0f766e;
+  --color-amber-gold: #d97706;
+  --font-sans: "Plus Jakarta Sans", "Inter", ui-sans-system, system-ui, sans-serif;
+}
+
+body { @apply bg-slate-50 text-slate-800 antialiased; }
+.input { @apply w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100; }
+.label { @apply mb-1 block text-xs font-semibold tracking-wide text-slate-500 uppercase; }
+.btn { @apply inline-flex items-center justify-center gap-2 rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:opacity-50; }
+.btn-amber { @apply inline-flex items-center justify-center gap-2 rounded-xl bg-amber-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-amber-700 disabled:opacity-50; }
+.btn-ghost { @apply inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-100; }
+.card { @apply rounded-2xl border border-slate-200 bg-white p-5 shadow-sm; }
+.badge { @apply inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold; }
+
+@media print {
+  .no-print { display: none !important; }
+  body { background: white; }
+  .print-area { box-shadow: none !important; border: none !important; }
+  @page { size: A4; margin: 2cm; }
+}

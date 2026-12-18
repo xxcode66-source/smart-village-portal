@@ -1,0 +1,12 @@
+node_modules/
+.next/
+.env
+private-uploads/*
+!private-uploads/.gitkeep
+*.log
+
+# Mode demo SQLite (dibuat npm run demo)
+prisma/demo.db
+prisma/demo.db-journal
+
+*.tsbuildinfo

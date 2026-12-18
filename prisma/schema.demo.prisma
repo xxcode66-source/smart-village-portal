@@ -1,0 +1,227 @@
+// DIBUAT OTOMATIS oleh scripts/demo.mjs dari prisma/schema.prisma — jangan edit manual.
+// Ini skema DEMO SQLite (tanpa XAMPP). Skema produksi MySQL tetap di schema.prisma.
+
+// Smart Village Portal — MySQL (XAMPP) via Prisma.
+// NIK (16 digit) = Single Source of Truth: penduduk.nik jadi PK dan dirujuk
+// akun_warga, bansos, kepemilikan PBB, surat, dan pengajuan perubahan data.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            Int            @id @default(autoincrement())
+  nik           String?        @unique
+  penduduk      Penduduk?      @relation(fields: [nik], references: [nik])
+  nama          String
+  username      String         @unique
+  passwordHash  String         @map("password_hash")
+  role          String
+  wilayahDusun  String?        @map("wilayah_dusun")
+  wilayahRw     String?        @map("wilayah_rw")
+  wilayahRt     String?        @map("wilayah_rt")
+  isActive      Boolean        @default(true) @map("is_active")
+  createdAt     DateTime       @default(now()) @map("created_at")
+  tagihanDibayar PbbTagihan[]  @relation("Kolektor")
+  suratDibuat   SuratKeluar[]  @relation("PembuatSurat")
+  arsipDiunggah ArsipDokumen[] @relation("PengunggahArsip")
+  activityLogs  ActivityLog[]
+
+  @@map("users")
+}
+
+model AkunWarga {
+  id           Int      @id @default(autoincrement())
+  nik          String   @unique
+  penduduk     Penduduk @relation(fields: [nik], references: [nik])
+  passwordHash String   @map("password_hash")
+  noHp         String   @map("no_hp")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  @@map("akun_warga")
+}
+
+model Penduduk {
+  nik              String         @id
+  noKk             String         @map("no_kk")
+  namaLengkap      String         @map("nama_lengkap")
+  tempatLahir      String         @map("tempat_lahir")
+  tanggalLahir     DateTime       @map("tanggal_lahir")
+  jenisKelamin     String         @map("jenis_kelamin")
+  agama            String
+  pendidikan       String
+  pekerjaan        String
+  statusPerkawinan String         @map("status_perkawinan")
+  hubunganKeluarga String         @map("hubungan_keluarga")
+  namaAyah         String         @map("nama_ayah")
+  namaIbu          String         @map("nama_ibu")
+  dusun            String
+  rw               String
+  rt               String
+  alamatLengkap    String         @map("alamat_lengkap")
+  statusPenduduk   String @default("AKTIF") @map("status_penduduk")
+  createdAt        DateTime       @default(now()) @map("created_at")
+  updatedAt        DateTime       @updatedAt @map("updated_at")
+
+  userPerangkat User?
+  akunWarga     AkunWarga?
+  bansos        BansosWarga[]
+  kepemilikanPbb PbbKepemilikan[]
+  surat         SuratKeluar[]
+  pengajuan     PengajuanPerubahanData[]
+
+  @@index([noKk])
+  @@index([dusun, rw, rt])
+  @@index([namaLengkap])
+  @@map("penduduk")
+}
+
+model BansosWarga {
+  id           Int          @id @default(autoincrement())
+  nik          String
+  penduduk     Penduduk     @relation(fields: [nik], references: [nik])
+  jenisBantuan String @map("jenis_bantuan")
+  nomorKartu   String?      @map("nomor_kartu")
+  statusAktif  Boolean      @default(true) @map("status_aktif")
+  tahunMulai   Int          @map("tahun_mulai")
+  keterangan   String?
+
+  @@index([nik])
+  @@map("bansos_warga")
+}
+
+model PbbSppt {
+  nop           String @id
+  namaWpSppt    String @map("nama_wp_sppt")
+  alamatObjek   String @map("alamat_objek")
+  dusun         String
+  rw            String
+  rt            String
+  luasBumi      Int    @map("luas_bumi")
+  luasBangunan  Int    @map("luas_bangunan")
+
+  kepemilikan PbbKepemilikan[]
+  tagihan     PbbTagihan[]
+
+  @@index([namaWpSppt])
+  @@index([dusun, rw, rt])
+  @@map("pbb_sppt")
+}
+
+model PbbKepemilikan {
+  id                Int               @id @default(autoincrement())
+  nikPemilik        String            @map("nik_pemilik")
+  penduduk          Penduduk          @relation(fields: [nikPemilik], references: [nik])
+  nop               String
+  sppt              PbbSppt           @relation(fields: [nop], references: [nop])
+  statusKepemilikan String @default("AKTIF") @map("status_kepemilikan")
+  keterangan        String?
+
+  @@unique([nikPemilik, nop])
+  @@index([nop])
+  @@map("pbb_kepemilikan")
+}
+
+model PbbTagihan {
+  id           Int         @id @default(autoincrement())
+  nop          String
+  sppt         PbbSppt     @relation(fields: [nop], references: [nop])
+  tahun        Int
+  nominalPajak Int         @map("nominal_pajak")
+  statusBayar  String @default("BELUM_BAYAR") @map("status_bayar")
+  tanggalBayar DateTime?   @map("tanggal_bayar")
+  kolektorId   Int?        @map("kolektor_id")
+  kolektor     User?       @relation("Kolektor", fields: [kolektorId], references: [id])
+  keterangan   String?
+
+  @@unique([nop, tahun])
+  @@index([tahun, statusBayar])
+  @@map("pbb_tagihan_tahunan")
+}
+
+model SuratKeluar {
+  id              Int         @id @default(autoincrement())
+  // Null selama masih pengajuan warga; terisi saat diproses perangkat desa.
+  nomorSurat      String?     @unique @map("nomor_surat")
+  kodeKlasifikasi String      @map("kode_klasifikasi")
+  jenisSurat      String      @map("jenis_surat")
+  nikPemohon      String?     @map("nik_pemohon")
+  pemohon         Penduduk?   @relation(fields: [nikPemohon], references: [nik])
+  perihal         String
+  isiSuratJson    Json        @map("isi_surat_json")
+  statusPengajuan String @default("DRAFT") @map("status_pengajuan")
+  createdBy       Int?        @map("created_by")
+  pembuat         User?       @relation("PembuatSurat", fields: [createdBy], references: [id])
+  createdAt       DateTime    @default(now()) @map("created_at")
+  updatedAt       DateTime    @updatedAt @map("updated_at")
+
+  @@index([nikPemohon])
+  @@index([statusPengajuan])
+  @@map("surat_keluar")
+}
+
+model ArsipDokumen {
+  id            Int           @id @default(autoincrement())
+  judulDokumen  String        @map("judul_dokumen")
+  kategori      String
+  nomorDokumen  String?       @map("nomor_dokumen")
+  tahun         Int
+  fileUrl       String        @map("file_url")
+  tags          String?
+  uploadedBy    Int?          @map("uploaded_by")
+  pengunggah    User?         @relation("PengunggahArsip", fields: [uploadedBy], references: [id])
+  createdAt     DateTime      @default(now()) @map("created_at")
+
+  @@index([kategori, tahun])
+  @@map("arsip_dokumen")
+}
+
+model JadwalDesa {
+  id              Int            @id @default(autoincrement())
+  judulKegiatan   String         @map("judul_kegiatan")
+  kategori        String
+  tanggalMulai    DateTime       @map("tanggal_mulai")
+  tanggalSelesai  DateTime       @map("tanggal_selesai")
+  lokasi          String
+  deskripsi       String?
+  penanggungJawab String         @map("penanggung_jawab")
+  isPublik        Boolean        @default(true) @map("is_publik")
+  createdAt       DateTime       @default(now()) @map("created_at")
+
+  @@index([tanggalMulai])
+  @@map("jadwal_desa")
+}
+
+model PengajuanPerubahanData {
+  id                Int             @id @default(autoincrement())
+  nik               String
+  penduduk          Penduduk        @relation(fields: [nik], references: [nik])
+  dataPerubahanJson Json            @map("data_perubahan_json")
+  alasan            String
+  status            String @default("PENDING")
+  diajukanOleh      String          @map("diajukan_oleh")
+  createdAt         DateTime        @default(now()) @map("created_at")
+  updatedAt         DateTime        @updatedAt @map("updated_at")
+
+  @@index([nik, status])
+  @@map("pengajuan_perubahan_data")
+}
+
+model ActivityLog {
+  id        Int      @id @default(autoincrement())
+  userId    Int?     @map("user_id")
+  user      User?    @relation(fields: [userId], references: [id])
+  aktor     String
+  aksi      String
+  modul     String
+  detail    String?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([createdAt])
+  @@map("activity_logs")
+}
