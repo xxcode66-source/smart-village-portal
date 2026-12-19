@@ -1,0 +1,247 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { motion, useInView, animate } from "framer-motion";
+import { NavPublik, Kartu, GambarKonten } from "@/components/ui";
+import { rupiah, tanggal, tanggalWaktu, NAMA_DESA, KECAMATAN, KABUPATEN } from "@/lib/format";
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+
+export type Statistik = {
+  totalPenduduk: number; totalKk: number; laki: number; perempuan: number;
+  tahunIni: number; targetPbb: number; realisasiPbb: number;
+  jadwal: any[]; perDusun?: { dusun: string; jumlah: number }[];
+  produkTotal?: number; beritaTotal?: number;
+};
+
+/** Ambil konten + statistik publik sekali pakai untuk semua halaman publik. */
+export function usePublik() {
+  const [statistik, setStatistik] = useState<Statistik | null>(null);
+  const [konten, setKonten] = useState<any>(null);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    fetch("/api/publik/statistik").then(async (r) => {
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error ?? "Gagal memuat statistik.");
+      setStatistik(d);
+    }).catch((e) => setError(e.message));
+    fetch("/api/publik/konten").then((r) => r.json()).then(setKonten).catch(() => setKonten({}));
+  }, []);
+  return { statistik, konten, error };
+}
+
+export function Counter({ nilai }: { nilai: number }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const terlihat = useInView(ref, { once: true });
+  useEffect(() => {
+    if (!terlihat || !ref.current) return;
+    const kontrol = animate(0, nilai, {
+      duration: 1.2,
+      onUpdate: (v) => { if (ref.current) ref.current.textContent = Math.round(v).toLocaleString("id-ID"); },
+    });
+    return () => kontrol.stop();
+  }, [terlihat, nilai]);
+  return <span ref={ref}>0</span>;
+}
+
+/** Kerangka halaman publik: nav atas + ruang untuk bottom nav HP + footer. */
+export function HalamanPublik({ children, profil }: { children: React.ReactNode; profil?: any }) {
+  return (
+    <div className="min-h-screen">
+      <NavPublik />
+      {children}
+      <FooterPublik profil={profil} />
+      {/* ruang kosong agar konten tidak tertutup bottom nav di HP */}
+      <div aria-hidden className="h-20 lg:hidden" />
+    </div>
+  );
+}
+
+/** Kepala halaman (hero kecil) dengan ornamen 3D melayang. */
+export function KepalaHalaman({ eyebrow, judul, sub, ikon }: { eyebrow: string; judul: string; sub?: string; ikon: string }) {
+  return (
+    <section className="relative overflow-hidden bg-gradient-to-br from-emerald-950 via-teal-900 to-teal-600 text-white">
+      <div aria-hidden className="pola-grid absolute inset-0 opacity-20" />
+      <div aria-hidden className="animasi-melayang absolute -top-10 right-[8%] hidden h-28 w-28 rounded-[2rem] bg-amber-400/25 blur-[1px] sm:block" style={{ transform: "rotate(18deg)" }} />
+      <div aria-hidden className="animasi-melayang-lambat absolute right-[22%] -bottom-14 hidden h-32 w-32 rounded-full bg-teal-300/25 blur-md sm:block" />
+      <div className="relative mx-auto max-w-7xl px-4 py-10 sm:py-14">
+        <motion.p initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="text-xs font-bold tracking-widest text-amber-300 uppercase">
+          {eyebrow} · {NAMA_DESA}
+        </motion.p>
+        <motion.h1 initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.07 }} className="mt-2 flex items-center gap-3 text-3xl font-extrabold tracking-tight sm:text-4xl">
+          <span aria-hidden className="animasi-melayang flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/15 text-2xl ring-1 ring-white/30 backdrop-blur sm:h-14 sm:w-14 sm:text-3xl">{ikon}</span>
+          {judul}
+        </motion.h1>
+        {sub && <motion.p initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.14 }} className="mt-3 max-w-2xl text-sm leading-relaxed text-teal-50 sm:text-base">{sub}</motion.p>}
+      </div>
+    </section>
+  );
+}
+
+export function JudulSection({ eyebrow, judul, sub, hrefSemua }: { eyebrow: string; judul: string; sub?: string; hrefSemua?: string }) {
+  return (
+    <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+      <div>
+        <p className="text-xs font-bold tracking-widest text-teal-700 uppercase">{eyebrow}</p>
+        <h2 className="mt-1 text-2xl font-extrabold tracking-tight text-emerald-950 sm:text-[28px]">{judul}</h2>
+        {sub && <p className="mt-1 max-w-2xl text-sm text-slate-500">{sub}</p>}
+      </div>
+      {hrefSemua && (
+        <Link href={hrefSemua} className="shrink-0 rounded-full bg-teal-700 px-4 py-2 text-sm font-bold text-white shadow-sm transition hover:bg-teal-800 active:scale-95">
+          Lihat Semua →
+        </Link>
+      )}
+    </div>
+  );
+}
+
+export const LAYANAN = [
+  ["✉️", "Persuratan Online", "Ajukan SK domisili, usaha, SKTM, dan surat lain dari HP. Statusnya bisa dipantau, nomor surat terbit otomatis.", "/login-warga", "Masuk Portal Warga"],
+  ["🧾", "PBB Lewat RT", "Bayar PBB ke RT di lapangan, bukti foto masuk aplikasi, desa memverifikasi. Riwayat lunas per tahun transparan.", "/login-warga", "Cek PBB Saya"],
+  ["🛍️", "Marketplace Desa", "Etalase UMKM warga: hasil tani, makanan, kerajinan, jasa. Beli langsung ke penjual lewat WhatsApp.", "/marketplace", "Belanja Produk Desa"],
+  ["📣", "Laporan Warga", "Lampu jalan mati, jalan rusak, drainase mampet — laporkan dari akun warga, ditanggapi perangkat desa.", "/login-warga", "Buat Laporan"],
+  ["👨‍👩‍👧", "Data Keluarga & Bansos", "Lihat anggota KK lengkap dengan NIK tiap anggota, bantuan sosial (PKH, BPNT, PBI-KIS), dan ajukan pembaruan data.", "/login-warga", "Lihat Data Keluarga"],
+  ["🗓️", "Agenda & Berita Desa", "Musdes, posyandu, kerja bakti, dan pengumuman resmi desa selalu ter-update di portal ini.", "/agenda", "Lihat Agenda"],
+] as const;
+
+export function KartuBerita({ b, delay = 0, besar = false }: { b: any; delay?: number; besar?: boolean }) {
+  return (
+    <motion.article
+      initial={{ opacity: 0, y: 16 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-40px" }}
+      transition={{ delay, duration: 0.35 }}
+      className="kartu-3d group flex h-full flex-col overflow-hidden rounded-3xl border border-slate-200/90 bg-white shadow-sm"
+    >
+      <Link href={`/berita/${b.id}`} className="block">
+        <GambarKonten src={b.gambarUrl} judul={b.judul} kategori={b.kategori} tinggi={besar ? "h-56 sm:h-72" : "h-36 sm:h-40"} />
+      </Link>
+      <div className="flex flex-1 flex-col p-4 sm:p-5">
+        <div className="flex items-center gap-2">
+          <span className="badge bg-amber-100 text-amber-800">{b.kategori}</span>
+          <span className="text-xs text-slate-400">{tanggal(b.createdAt)}</span>
+        </div>
+        <Link href={`/berita/${b.id}`}>
+          <h3 className={`mt-2 leading-snug font-extrabold text-emerald-950 transition group-hover:text-teal-700 ${besar ? "text-2xl" : "text-[17px]"}`}>{b.judul}</h3>
+        </Link>
+        <p className={`mt-1.5 text-sm leading-relaxed text-slate-500 ${besar ? "line-clamp-3" : "line-clamp-2"}`}>{b.ringkasan}</p>
+        <p className="mt-auto pt-3 text-xs text-slate-400">✍️ {b.penulis} · {NAMA_DESA}</p>
+      </div>
+    </motion.article>
+  );
+}
+
+export function KartuProduk({ p, delay = 0 }: { p: any; delay?: number }) {
+  const wa = String(p.noWa).replace(/^0/, "62").replace(/\D/g, "");
+  return (
+    <motion.article
+      initial={{ opacity: 0, y: 16 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-30px" }}
+      transition={{ delay, duration: 0.3 }}
+      className="kartu-3d group flex h-full flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm"
+    >
+      <div className="relative">
+        <GambarKonten src={p.gambarUrl} judul={p.namaProduk} kategori={p.kategori} tinggi="h-32 sm:h-44" />
+        <span className="badge absolute top-2 left-2 bg-white/95 text-teal-800 shadow-sm">{p.kategori}</span>
+        {p.stok != null && p.stok <= 5 && <span className="badge absolute top-2 right-2 bg-red-600 text-white shadow-sm">Stok {p.stok}</span>}
+      </div>
+      <div className="flex flex-1 flex-col p-3 sm:p-4">
+        <h3 className="line-clamp-2 min-h-10 leading-snug font-bold text-emerald-950">{p.namaProduk}</h3>
+        <p className="mt-1 text-lg font-extrabold text-orange-600 sm:text-xl">
+          {rupiah(p.harga)}<span className="text-xs font-medium text-slate-400"> /{p.satuan}</span>
+        </p>
+        <p className="mt-1 line-clamp-2 hidden text-sm text-slate-500 sm:block">{p.deskripsi}</p>
+        <p className="mt-2 text-xs text-slate-400">🏪 {p.namaPenjual}</p>
+        <p className="text-xs text-slate-400">📍 {p.dusun} RT {p.rt}/RW {p.rw}{p.stok != null ? ` · stok ${p.stok}` : ""}</p>
+        <a
+          href={`https://wa.me/${wa}?text=${encodeURIComponent(`Halo, saya lihat produk "${p.namaProduk}" (${rupiah(p.harga)}/${p.satuan}) di Marketplace ${NAMA_DESA}. Masih tersedia?`)}`}
+          target="_blank" rel="noreferrer"
+          className="mt-auto inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-teal-700 px-3 py-2.5 pt-2.5 text-[13px] font-bold text-white shadow-sm transition hover:bg-teal-800 active:scale-[0.97]"
+          style={{ marginTop: "auto" }}
+        >
+          💬 Pesan via WhatsApp
+        </a>
+      </div>
+    </motion.article>
+  );
+}
+
+export function KartuAgenda({ j, delay = 0 }: { j: any; delay?: number }) {
+  const tgl = new Date(j.tanggalMulai);
+  const hari = new Intl.DateTimeFormat("id-ID", { day: "2-digit" }).format(tgl);
+  const bulan = new Intl.DateTimeFormat("id-ID", { month: "short" }).format(tgl);
+  const namaHari = new Intl.DateTimeFormat("id-ID", { weekday: "long" }).format(tgl);
+  return (
+    <motion.article
+      initial={{ opacity: 0, y: 16 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-30px" }}
+      transition={{ delay, duration: 0.3 }}
+      className="kartu-3d flex h-full gap-4 rounded-3xl border border-slate-200/90 bg-white p-4 shadow-sm sm:p-5"
+    >
+      <div className="flex h-fit w-16 shrink-0 flex-col items-center rounded-2xl bg-gradient-to-b from-teal-700 to-emerald-900 px-2 py-3 text-white shadow-md">
+        <span className="text-2xl leading-none font-extrabold">{hari}</span>
+        <span className="mt-1 text-xs font-bold tracking-widest uppercase">{bulan}</span>
+        <span className="mt-0.5 text-[10px] text-teal-200">{namaHari}</span>
+      </div>
+      <div className="min-w-0">
+        <span className="badge bg-amber-100 text-amber-800">{String(j.kategori).replaceAll("_", " ")}</span>
+        <h3 className="mt-1.5 leading-snug font-extrabold text-emerald-950">{j.judulKegiatan}</h3>
+        <p className="mt-1 text-sm text-slate-500">🕗 {tanggalWaktu(j.tanggalMulai)}</p>
+        <p className="text-sm text-slate-500">📍 {j.lokasi}{j.penanggungJawab ? ` · ${j.penanggungJawab}` : ""}</p>
+        {j.deskripsi && <p className="mt-1.5 line-clamp-2 text-sm text-slate-500">{j.deskripsi}</p>}
+      </div>
+    </motion.article>
+  );
+}
+
+export function Kosong({ ikon, judul, sub }: { ikon: string; judul: string; sub?: string }) {
+  return (
+    <Kartu>
+      <div className="py-8 text-center">
+        <p className="animasi-melayang text-5xl" aria-hidden>{ikon}</p>
+        <p className="mt-3 font-extrabold text-emerald-950">{judul}</p>
+        {sub && <p className="mx-auto mt-1 max-w-md text-sm text-slate-500">{sub}</p>}
+      </div>
+    </Kartu>
+  );
+}
+
+export function FooterPublik({ profil }: { profil?: any }) {
+  return (
+    <footer className="bg-emerald-950 text-emerald-100">
+      <div className="mx-auto grid max-w-7xl gap-8 px-4 py-10 sm:grid-cols-2 lg:grid-cols-4">
+        <div>
+          <p className="font-extrabold text-white">Smart Village Portal</p>
+          <p className="mt-2 text-sm text-emerald-200">{profil?.alamatKantor ?? `${NAMA_DESA}, ${KECAMATAN}, ${KABUPATEN}`}</p>
+          {profil?.telepon && <p className="mt-1 text-sm">☎ {profil.telepon}</p>}
+          {profil?.email && <p className="text-sm">✉️ {profil.email}</p>}
+          {profil?.jamLayanan && <p className="text-sm">🕗 {profil.jamLayanan}</p>}
+        </div>
+        <div>
+          <p className="font-bold text-white">Jelajahi Desa</p>
+          <ul className="mt-2 space-y-1.5 text-sm">
+            <li><Link className="hover:underline" href="/visi-misi">Visi &amp; Misi</Link></li>
+            <li><Link className="hover:underline" href="/berita">Berita Desa</Link></li>
+            <li><Link className="hover:underline" href="/galeri">Galeri Desa</Link></li>
+            <li><Link className="hover:underline" href="/agenda">Agenda Desa</Link></li>
+          </ul>
+        </div>
+        <div>
+          <p className="font-bold text-white">Layanan &amp; Ekonomi</p>
+          <ul className="mt-2 space-y-1.5 text-sm">
+            <li><Link className="hover:underline" href="/layanan">Layanan Warga</Link></li>
+            <li><Link className="hover:underline" href="/marketplace">Marketplace Desa</Link></li>
+            <li><Link className="hover:underline" href="/dokumen-contoh">Contoh Dokumen Desa</Link></li>
+          </ul>
+        </div>
+        <div>
+          <p className="font-bold text-white">Masuk</p>
+          <ul className="mt-2 space-y-1.5 text-sm">
+            <li><Link className="hover:underline" href="/login-warga">Portal Warga</Link></li>
+            <li><Link className="hover:underline" href="/daftar-warga">Daftar Akun Warga</Link></li>
+            <li><Link className="hover:underline" href="/login-admin">Perangkat Desa (RT/RW/Kadus/Admin)</Link></li>
+          </ul>
+        </div>
+      </div>
+      <div className="border-t border-emerald-900 py-4 text-center text-xs text-emerald-300">
+        Smart Village Portal · {NAMA_DESA} · {KECAMATAN} · {KABUPATEN}
+      </div>
+    </footer>
+  );
+}

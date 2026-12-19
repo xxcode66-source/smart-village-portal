@@ -101,7 +101,7 @@ export default function DashboardWarga() {
                       </li>
                     ))}
                   </ul>
-                  <Link href="/#marketplace" className="mt-3 inline-block text-sm font-bold text-teal-700 hover:underline">🛍️ Lihat Marketplace Desa →</Link>
+                  <Link href="/marketplace" className="mt-3 inline-block text-sm font-bold text-teal-700 hover:underline">🛍️ Lihat Marketplace Desa →</Link>
                 </Kartu>
               )}
             </div>
@@ -269,7 +269,7 @@ export default function DashboardWarga() {
                     ))}
                   </ul>
                 )}
-                <Link href="/#marketplace" className="mt-3 inline-block text-sm font-bold text-teal-700 hover:underline">Lihat Marketplace Desa →</Link>
+                <Link href="/marketplace" className="mt-3 inline-block text-sm font-bold text-teal-700 hover:underline">Lihat Marketplace Desa →</Link>
               </Kartu>
             </div>
           )}
@@ -327,12 +327,35 @@ export default function DashboardWarga() {
                 </dl>
               </Kartu>
               <Kartu>
-                <h2 className="mb-3 font-extrabold text-emerald-950">Anggota Keluarga (1 KK)</h2>
-                <ul className="divide-y divide-slate-100 text-sm">
+                <h2 className="font-extrabold text-emerald-950">Anggota Keluarga (1 KK)</h2>
+                <p className="mt-1 mb-3 text-xs text-slate-500">NIK setiap anggota keluarga — kepala keluarga, istri/suami, anak, dan lainnya. Ketuk tombol salin bila perlu mengisi formulir.</p>
+                <ul className="space-y-2.5 text-sm">
                   {data.anggotaKk.map((a: any) => (
-                    <li key={a.nik} className="flex justify-between py-2">
-                      <span className="font-medium">{a.namaLengkap}{a.nik === p.nik ? " (Anda)" : ""}</span>
-                      <span className="text-slate-500">{a.hubunganKeluarga}</span>
+                    <li key={a.nik} className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-bold text-emerald-950">{a.namaLengkap}{a.nik === p.nik ? " (Anda)" : ""}</span>
+                        <span className="flex items-center gap-1.5">
+                          <span className="badge bg-teal-100 text-teal-800">{a.hubunganKeluarga}</span>
+                          {a.statusPenduduk && a.statusPenduduk !== "AKTIF" && <StatusBadge status={a.statusPenduduk} />}
+                        </span>
+                      </div>
+                      <div className="mt-2 flex flex-wrap items-center gap-2">
+                        <span className="text-xs font-semibold tracking-wide text-slate-500 uppercase">NIK</span>
+                        <span className="font-mono text-[15px] font-bold tracking-wider text-slate-800">{a.nik}</span>
+                        <button
+                          type="button"
+                          className="rounded-lg bg-white px-2 py-1 text-xs font-bold text-teal-700 ring-1 ring-teal-200 transition active:scale-95"
+                          onClick={async () => {
+                            try { await navigator.clipboard.writeText(a.nik); setPesan(`NIK ${a.namaLengkap} tersalin.`); }
+                            catch { setPesan(`NIK ${a.namaLengkap}: ${a.nik}`); }
+                          }}
+                        >📋 Salin</button>
+                      </div>
+                      <p className="mt-1.5 text-xs text-slate-500">
+                        {a.jenisKelamin ? `${a.jenisKelamin} · ` : ""}Lahir {tanggal(a.tanggalLahir)}
+                        {a.statusPenduduk === "PINDAH" && a.tanggalStatus ? ` · Pindah ${tanggal(a.tanggalStatus)}${a.tujuanPindah ? ` ke ${a.tujuanPindah}` : ""}` : ""}
+                        {a.statusPenduduk === "MENINGGAL" && a.tanggalStatus ? ` · Meninggal ${tanggal(a.tanggalStatus)}` : ""}
+                      </p>
                     </li>
                   ))}
                 </ul>

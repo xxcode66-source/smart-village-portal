@@ -125,6 +125,12 @@ model Penduduk {
   rt               String         @db.VarChar(10)
   alamatLengkap    String         @map("alamat_lengkap") @db.Text
   statusPenduduk   StatusPenduduk @default(AKTIF) @map("status_penduduk")
+  // v3: tanda pindah/meninggal — tanggal kejadian, tujuan pindah (opsional),
+  // dan keterangan. Datanya TIDAK dihapus: histori "pernah tinggal di
+  // Kasomalang Kulon" tetap ada lewat RiwayatPenduduk.
+  tanggalStatus    DateTime?      @map("tanggal_status") @db.Date
+  tujuanPindah     String?        @map("tujuan_pindah") @db.VarChar(200)
+  keteranganStatus String?        @map("keterangan_status") @db.Text
   createdAt        DateTime       @default(now()) @map("created_at")
   updatedAt        DateTime       @updatedAt @map("updated_at")
 
@@ -134,6 +140,7 @@ model Penduduk {
   kepemilikanPbb PbbKepemilikan[]
   surat         SuratKeluar[]
   pengajuan     PengajuanPerubahanData[]
+  riwayat       RiwayatPenduduk[]
 
   @@index([noKk])
   @@index([dusun, rw, rt])
@@ -420,4 +427,24 @@ model LaporanWarga {
   @@index([status, createdAt])
   @@index([nikPelapor])
   @@map("laporan_warga")
+}
+
+// ===== v3 (19 Des 2026): histori pindah / meninggal penduduk =====
+// Setiap perubahan status penduduk dicatat permanen di sini (tidak pernah
+// dihapus), jadi warga yang pindah/meninggal tetap punya histori pernah
+// terdaftar di Desa Kasomalang Kulon, lengkap dengan tujuan pindah bila ada.
+// jenis: "PINDAH" | "MENINGGAL" | "AKTIF_KEMBALI" (divalidasi di API).
+model RiwayatPenduduk {
+  id           Int      @id @default(autoincrement())
+  nik          String   @db.VarChar(16)
+  penduduk     Penduduk @relation(fields: [nik], references: [nik])
+  jenis        String   @db.VarChar(30)
+  tanggal      DateTime @db.Date
+  tujuan       String?  @db.VarChar(200)
+  keterangan   String?  @db.Text
+  dicatatOleh  String   @map("dicatat_oleh") @db.VarChar(120)
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  @@index([nik, createdAt])
+  @@map("riwayat_penduduk")
 }

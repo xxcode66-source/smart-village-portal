@@ -4,11 +4,30 @@ Sistem Informasi Manajemen & Pelayanan Desa Terintegrasi berbasis **Next.js (App
 
 > Desa: **Kasomalang Kulon, Kecamatan Kasomalang, Kabupaten Subang** — 3 dusun, 7 RW, 29 RT (Dusun 1: RW 1–2; Dusun 2: RW 3 & 6; Dusun 3: RW 4, 5, 7; rincian RT di `src/lib/wilayah.ts`). Identitas ini tampil di portal publik & kop surat, diatur lewat `.env`.
 
+## v3 (19 Des 2026) — halaman publik terpisah, animasi 3D, histori penduduk
+
+- **Beranda = insight saja** (dashboard desa 3D melayang, menu cepat, statistik per dusun,
+  cuplikan tiap menu). Detailnya masuk **page baru masing-masing**: `/visi-misi`, `/layanan`,
+  `/berita` (headline + filter kategori + cari, ala portal berita), `/galeri` (filter + lightbox),
+  `/marketplace` (ala Shopee: banner promo, pencarian, chip kategori, urut harga, grid rapat),
+  `/agenda` (kartu tanggal + filter kategori).
+- **Dua tampilan rapi**: laptop/PC (menu lengkap di atas, grid lebar) dan HP (chip menu geser +
+  **bottom nav ala aplikasi** dengan tombol Toko menonjol di tengah).
+- **Animasi & desain 3D**: kartu miring 3D saat hover/tekan, panel dashboard miring 3D,
+  ikon melayang, efek kilau banner, counter angka; menghormati `prefers-reduced-motion`.
+- **NIK anggota keluarga**: di Portal Warga → Akun, tiap anggota 1 KK (kepala keluarga,
+  istri/suami, anak, lainnya) tampil dengan **NIK lengkap + tombol salin** dan tanda statusnya.
+- **Histori pindah/meninggal**: di Admin → Penduduk → klik warga → tab
+  **Histori Pindah/Meninggal**, perangkat wilayahnya bisa menandai **Pindah** (tujuan opsional),
+  **Meninggal**, atau **Aktif Kembali** (koreksi). Data tidak dihapus — histori permanen di tabel
+  `riwayat_penduduk` (tanggal, tujuan, keterangan, pencatat), daftar penduduk punya filter cepat
+  Aktif/Pindah/Meninggal. Seed demo berisi 1 contoh pindah + 1 contoh meninggal.
+
 ## Cara tercepat: MODE DEMO tanpa XAMPP (data contoh) ⭐
 
 Tidak perlu XAMPP/MySQL sama sekali untuk mencoba. Database demo adalah
 satu file SQLite (`prisma/demo.db`) yang dibuat + diisi data dummy
-otomatis (12 penduduk contoh, bansos, PBB, surat, jadwal — semua fiktif).
+otomatis (14 penduduk contoh: 12 aktif + 1 pindah + 1 meninggal, bansos, PBB, surat, jadwal — semua fiktif).
 
 1. Unzip `smart-village-portal.zip`, buka terminal di foldernya.
    Pastikan Node.js terpasang (`node -v`).

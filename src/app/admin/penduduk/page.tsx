@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ShellAdmin, Loading, ErrorBox, StatusBadge, PesanSukses, api } from "@/components/ui";
 import { WILAYAH, DAFTAR_DUSUN } from "@/lib/wilayah";
+import { tanggal } from "@/lib/format";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const FORM_AWAL = {
@@ -131,6 +132,16 @@ export default function PendudukPage() {
               onChange={(e) => setFilter({ ...filter, pekerjaan: e.target.value })}
               onBlur={() => muat(q, filter)} onKeyDown={(e) => { if (e.key === "Enter") muat(q, filter); }} /></div>
         </div>
+        {/* Filter cepat histori: aktif / pindah / meninggal */}
+        <div className="mt-3 flex flex-wrap gap-2">
+          {([["", "Semua"], ["AKTIF", "✅ Aktif di desa"], ["PINDAH", "🚚 Pindah (ada histori)"], ["MENINGGAL", "🕊️ Meninggal (ada histori)"]] as const).map(([nilai, label]) => (
+            <button key={label} onClick={() => ubahFilter({ statusPenduduk: nilai })}
+              className={`rounded-full px-3.5 py-1.5 text-[13px] font-semibold transition ${filter.statusPenduduk === nilai ? "bg-teal-700 text-white" : "bg-slate-100 text-slate-600 hover:bg-teal-50"}`}>
+              {label}
+            </button>
+          ))}
+          <span className="self-center text-xs text-slate-400">Warga pindah/meninggal tidak dihapus — historinya tetap tersimpan, klik namanya untuk detail &amp; menandai status.</span>
+        </div>
         {adaFilter && (
           <button className="mt-3 text-sm font-bold text-teal-700 hover:underline"
             onClick={() => { const f = { dusun: "", rw: "", rt: "", jenisKelamin: "", statusPenduduk: "", pekerjaan: "" }; setQ(""); setFilter(f); muat("", f); }}>
@@ -215,6 +226,8 @@ export default function PendudukPage() {
                 </div>
                 <p className="mt-1 font-mono text-xs text-slate-500">{p.nik}</p>
                 <p className="text-sm text-slate-500">{p.dusun} RT {p.rt}/RW {p.rw} · {p.pekerjaan} · {p.jenisKelamin}</p>
+                {p.statusPenduduk === "PINDAH" && <p className="mt-1 text-xs font-semibold text-amber-700">🚚 Pindah{p.tanggalStatus ? ` ${tanggal(p.tanggalStatus)}` : ""}{p.tujuanPindah ? ` → ${p.tujuanPindah}` : " (tujuan belum dicatat)"} · asal {p.dusun}, Kasomalang Kulon</p>}
+                {p.statusPenduduk === "MENINGGAL" && <p className="mt-1 text-xs font-semibold text-slate-600">🕊️ Meninggal{p.tanggalStatus ? ` ${tanggal(p.tanggalStatus)}` : ""} · histori tetap tersimpan</p>}
               </Link>
             ))}
             {data.penduduk.length === 0 && <p className="card text-center text-sm text-slate-500">Tidak ada penduduk cocok dengan filter di wilayah akses Anda.</p>}
@@ -227,7 +240,10 @@ export default function PendudukPage() {
               <tbody className="divide-y divide-slate-100">
                 {data.penduduk.map((p: any) => (
                   <tr key={p.nik} className="transition hover:bg-teal-50/50">
-                    <td className="p-3 font-semibold">{p.namaLengkap}<span className="block text-xs font-normal text-slate-400">{p.hubunganKeluarga}</span></td>
+                    <td className="p-3 font-semibold">{p.namaLengkap}<span className="block text-xs font-normal text-slate-400">{p.hubunganKeluarga}</span>
+                      {p.statusPenduduk === "PINDAH" && <span className="block text-xs font-semibold text-amber-700">🚚 Pindah{p.tanggalStatus ? ` ${tanggal(p.tanggalStatus)}` : ""}{p.tujuanPindah ? ` → ${p.tujuanPindah}` : ""}</span>}
+                      {p.statusPenduduk === "MENINGGAL" && <span className="block text-xs font-semibold text-slate-500">🕊️ Meninggal{p.tanggalStatus ? ` ${tanggal(p.tanggalStatus)}` : ""}</span>}
+                    </td>
                     <td className="p-3 font-mono text-xs">{p.nik}</td>
                     <td className="p-3">{p.jenisKelamin === "Laki-laki" ? "L" : "P"}</td>
                     <td className="p-3">{p.dusun}<span className="block text-xs text-slate-400">RT {p.rt}/RW {p.rw}</span></td>

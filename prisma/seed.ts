@@ -220,7 +220,27 @@ async function main() {
     if (!ada) await prisma.arsipDokumen.create({ data: { ...a, uploadedBy: admin?.id ?? null } });
   }
 
-  console.log("Seed selesai: 12 penduduk dummy, 9 akun perangkat, 1 akun warga, bansos, 4 SPPT PBB (2019-2026), surat, jadwal, arsip, profil/berita/galeri/marketplace/setoran/laporan contoh v2.");
+  // v3 contoh histori: 1 warga pindah (dengan tujuan) + 1 warga meninggal.
+  // Datanya tetap ada sebagai histori pernah terdaftar di Kasomalang Kulon.
+  const pendudukRiwayat = [
+    { nik: "3200000000000013", noKk: "3200000000000107", namaLengkap: "Dedi Kurniawan (Contoh Pindah)", tempatLahir: "Contoh", tanggalLahir: "1992-04-10", jenisKelamin: "Laki-laki", agama: "Islam", pendidikan: "SMK", pekerjaan: "Karyawan Swasta", statusPerkawinan: "Belum Kawin", hubunganKeluarga: "Kepala Keluarga", namaAyah: "Kurnia", namaIbu: "Titin", dusun: "Dusun 2", rw: "005", rt: "002", alamatLengkap: "Jl. Melati No. 12, Dusun 2 (alamat asal)", statusPenduduk: "PINDAH" as const, tanggalStatus: new Date("2025-08-17"), tujuanPindah: "Kota Bandung, Jawa Barat (contoh)", keteranganStatus: "Pindah mengikuti pekerjaan — data contoh." },
+    { nik: "3200000000000014", noKk: "3200000000000108", namaLengkap: "Wiryo Saputra (Contoh Meninggal)", tempatLahir: "Contoh", tanggalLahir: "1948-01-05", jenisKelamin: "Laki-laki", agama: "Islam", pendidikan: "SD", pekerjaan: "Petani", statusPerkawinan: "Cerai Mati", hubunganKeluarga: "Kepala Keluarga", namaAyah: "Saputra", namaIbu: "Warsi", dusun: "Dusun 3", rw: "004", rt: "001", alamatLengkap: "Jl. Kenanga No. 5, Dusun 3", statusPenduduk: "MENINGGAL" as const, tanggalStatus: new Date("2025-11-02"), tujuanPindah: null, keteranganStatus: "Meninggal dunia — data contoh, histori tetap tersimpan." },
+  ];
+  for (const p of pendudukRiwayat) {
+    await prisma.penduduk.upsert({
+      where: { nik: p.nik },
+      update: { statusPenduduk: p.statusPenduduk, tanggalStatus: p.tanggalStatus, tujuanPindah: p.tujuanPindah, keteranganStatus: p.keteranganStatus },
+      create: { ...p, tanggalLahir: new Date(p.tanggalLahir) },
+    });
+    const adaRiwayat = await prisma.riwayatPenduduk.findFirst({ where: { nik: p.nik, jenis: p.statusPenduduk } });
+    if (!adaRiwayat) {
+      await prisma.riwayatPenduduk.create({
+        data: { nik: p.nik, jenis: p.statusPenduduk, tanggal: p.tanggalStatus, tujuan: p.tujuanPindah, keterangan: p.keteranganStatus, dicatatOleh: "Seed data contoh" },
+      });
+    }
+  }
+
+  console.log("Seed selesai: 14 penduduk dummy (12 aktif + 1 contoh pindah + 1 contoh meninggal), 9 akun perangkat, 1 akun warga, bansos, 4 SPPT PBB (2019-2026), surat, jadwal, arsip, profil/berita/galeri/marketplace/setoran/laporan contoh, histori pindah/meninggal v3.");
 }
 
 main()

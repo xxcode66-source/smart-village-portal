@@ -17,32 +17,67 @@ export function Logo({ gelap = false }: { gelap?: boolean }) {
 }
 
 const NAV_PUBLIK = [
-  ["/#beranda", "Beranda"], ["/#visi-misi", "Visi Misi"], ["/#layanan", "Layanan"],
-  ["/#berita", "Berita"], ["/#galeri", "Galeri"], ["/#marketplace", "Marketplace"], ["/#agenda", "Agenda"],
+  ["/", "Beranda", "🏠"], ["/visi-misi", "Visi Misi", "🎯"], ["/layanan", "Layanan", "✉️"],
+  ["/berita", "Berita", "📰"], ["/galeri", "Galeri", "🖼️"], ["/marketplace", "Marketplace", "🛍️"], ["/agenda", "Agenda", "🗓️"],
+] as const;
+
+// Bottom nav HP ala aplikasi (5 menu utama, Marketplace di tengah menonjol).
+const NAV_BAWAH = [
+  ["/", "Beranda", "🏠"], ["/berita", "Berita", "📰"], ["/marketplace", "Toko", "🛍️"],
+  ["/agenda", "Agenda", "🗓️"], ["/layanan", "Layanan", "✉️"],
 ] as const;
 
 export function NavPublik() {
+  const pathname = usePathname();
+  const aktif = (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
   return (
-    <header className="no-print sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur">
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3">
-        <Link href="/"><Logo /></Link>
-        <nav className="hidden items-center gap-1 text-sm font-semibold text-slate-600 lg:flex">
-          {NAV_PUBLIK.map(([href, label]) => (
-            <a key={href} href={href} className="rounded-lg px-2.5 py-1.5 transition hover:bg-teal-50 hover:text-teal-800">{label}</a>
+    <>
+      <header className="no-print sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3">
+          <Link href="/"><Logo /></Link>
+          {/* PC/laptop: menu lengkap di atas */}
+          <nav className="hidden items-center gap-1 text-sm font-semibold text-slate-600 lg:flex" aria-label="Menu utama">
+            {NAV_PUBLIK.map(([href, label, ikon]) => (
+              <Link key={href} href={href} aria-current={aktif(href) ? "page" : undefined}
+                className={`rounded-full px-3.5 py-2 transition ${aktif(href) ? "bg-teal-700 text-white shadow-sm" : "hover:bg-teal-50 hover:text-teal-800"}`}>
+                <span aria-hidden className="mr-1">{ikon}</span>{label}
+              </Link>
+            ))}
+          </nav>
+          <nav className="flex shrink-0 items-center gap-2 text-sm font-semibold">
+            <Link className="btn-ghost hidden !px-3 !py-2 sm:inline-flex" href="/login-admin">Perangkat Desa</Link>
+            <Link className="btn !px-3.5 !py-2" href="/login-warga">Portal Warga</Link>
+          </nav>
+        </div>
+        {/* HP/tablet: chip menu bisa digeser */}
+        <nav className="tanpa-scrollbar flex gap-1.5 overflow-x-auto px-3 pb-2.5 text-[13px] font-semibold text-slate-600 lg:hidden" aria-label="Menu utama">
+          {NAV_PUBLIK.map(([href, label, ikon]) => (
+            <Link key={href} href={href} aria-current={aktif(href) ? "page" : undefined}
+              className={`whitespace-nowrap rounded-full px-3 py-1.5 transition active:scale-95 ${aktif(href) ? "bg-teal-700 text-white" : "bg-slate-100"}`}>
+              <span aria-hidden className="mr-1">{ikon}</span>{label}
+            </Link>
           ))}
+          <Link href="/login-admin" className="whitespace-nowrap rounded-full bg-amber-100 px-3 py-1.5 text-amber-900">Perangkat Desa</Link>
         </nav>
-        <nav className="flex shrink-0 items-center gap-2 text-sm font-semibold">
-          <Link className="btn-ghost hidden !px-3 !py-2 sm:inline-flex" href="/login-admin">Perangkat Desa</Link>
-          <Link className="btn !px-3.5 !py-2" href="/login-warga">Portal Warga</Link>
-        </nav>
-      </div>
-      <nav className="flex gap-1 overflow-x-auto px-3 pb-2 text-[13px] font-semibold text-slate-600 lg:hidden">
-        {NAV_PUBLIK.map(([href, label]) => (
-          <a key={href} href={href} className="whitespace-nowrap rounded-full bg-slate-100 px-3 py-1.5">{label}</a>
-        ))}
-        <Link href="/login-admin" className="whitespace-nowrap rounded-full bg-amber-100 px-3 py-1.5 text-amber-900">Perangkat Desa</Link>
+      </header>
+      {/* HP: bottom nav ala aplikasi Android */}
+      <nav className="no-print fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 backdrop-blur lg:hidden"
+        style={{ paddingBottom: "env(safe-area-inset-bottom)" }} aria-label="Menu bawah">
+        <div className="mx-auto grid max-w-md grid-cols-5">
+          {NAV_BAWAH.map(([href, label, ikon], i) => (
+            <Link key={href} href={href} aria-current={aktif(href) ? "page" : undefined}
+              className={`flex flex-col items-center gap-0.5 py-2 text-[11px] font-semibold transition active:scale-95 ${aktif(href) ? "text-teal-700" : "text-slate-400"}`}>
+              {i === 2 ? (
+                <span aria-hidden className="-mt-5 flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-amber-500 to-orange-600 text-xl text-white shadow-lg ring-4 ring-white">{ikon}</span>
+              ) : (
+                <span aria-hidden className={`flex h-7 w-12 items-center justify-center rounded-full text-base ${aktif(href) ? "bg-teal-100" : ""}`}>{ikon}</span>
+              )}
+              {label}
+            </Link>
+          ))}
+        </div>
       </nav>
-    </header>
+    </>
   );
 }
 

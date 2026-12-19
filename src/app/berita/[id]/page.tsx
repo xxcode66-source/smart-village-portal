@@ -1,7 +1,8 @@
 "use client";
 import { use, useEffect, useState } from "react";
 import Link from "next/link";
-import { NavPublik, ErrorBox, GambarKonten, Loading } from "@/components/ui";
+import { ErrorBox, GambarKonten, Loading } from "@/components/ui";
+import { HalamanPublik } from "@/components/publik";
 import { tanggal, NAMA_DESA } from "@/lib/format";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -22,10 +23,9 @@ export default function BeritaDetail({ params }: { params: Promise<{ id: string 
   }, [id]);
 
   return (
-    <div>
-      <NavPublik />
+    <HalamanPublik>
       <main className="mx-auto max-w-3xl px-4 py-8">
-        <Link href="/#berita" className="text-sm font-bold text-teal-700 hover:underline">← Kembali ke Berita Desa</Link>
+        <Link href="/berita" className="text-sm font-bold text-teal-700 hover:underline">← Kembali ke Berita Desa</Link>
         {error && <div className="mt-4"><ErrorBox pesan={error} /></div>}
         {!berita && !error && <div className="mt-6"><Loading /></div>}
         {berita && (
@@ -55,6 +55,6 @@ export default function BeritaDetail({ params }: { params: Promise<{ id: string 
           </section>
         )}
       </main>
-    </div>
+    </HalamanPublik>
   );
 }
