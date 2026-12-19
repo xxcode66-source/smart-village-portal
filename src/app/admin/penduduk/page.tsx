@@ -71,6 +71,23 @@ export default function PendudukPage() {
     finally { setMengimpor(false); }
   }
 
+  async function imporMonografi(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setMengimpor(true); setHasilImport(null); setPesan("");
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const res = await fetch("/api/penduduk/import", { method: "POST", body: formData });
+      const hasil = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(hasil.error ?? "Import monografi gagal.");
+      setHasilImport(hasil);
+      muat();
+    } catch (err) { setPesan(err instanceof Error ? err.message : "Import monografi gagal."); }
+    finally { setMengimpor(false); }
+  }
+
   const inputForm = (f: keyof typeof FORM_AWAL, label: string, props: any = {}) => (
     <div key={f}>
       <label className="label">{label}</label>
@@ -159,12 +176,28 @@ export default function PendudukPage() {
           {mengimpor ? "Mengimpor…" : "⬆ Import CSV"}
           <input type="file" accept=".csv,text/csv" className="hidden" onChange={imporCsv} disabled={mengimpor} />
         </label>
+        <a className="btn-ghost" href="/api/penduduk/import?format=monografi">⬇ Template Monografi (.xlsx)</a>
+        <label className="btn-ghost cursor-pointer">
+          {mengimpor ? "Mengimpor…" : "⬆ Import Monografi (.xlsx/.csv)"}
+          <input type="file" accept=".xlsx,.csv" className="hidden" onChange={imporMonografi} disabled={mengimpor} />
+        </label>
         <a className="btn-ghost" href="/api/penduduk/export">⬇ Export CSV (wilayah saya)</a>
       </div>
+      <p className="-mt-2 mb-4 text-xs text-slate-500">
+        Import Monografi menerima file Excel format data penduduk desa: baris judul di atas, lalu kolom
+        NO · NIK · KK · NAMA LENGKAP · TEMPAT TGL LAHIR (tempat, tanggal DD-MM-YYYY) · JK ·
+        ALAMAT (KAMPUNG, RT, RW) · UMUR · SHDK · AGAMA · PENDIDIKAN · PEKERJAAN · AYAH · IBU.
+        Dusun ditentukan dari nomor RW. NIK yang sudah terdaftar dilewati, tidak ditimpa.
+        Status perkawinan tidak ada di format monografi, jadi terisi &quot;-&quot; dan bisa dilengkapi manual.
+      </p>
 
       {hasilImport && (
         <div className="mb-4 rounded-2xl bg-teal-50 p-4 text-sm text-teal-950">
-          <p><strong>{hasilImport.berhasil}</strong> dari {hasilImport.total} baris berhasil diimpor, <strong>{hasilImport.dilewati}</strong> dilewati.</p>
+          <p><strong>{hasilImport.berhasil}</strong> dari {hasilImport.total} baris berhasil diimpor, <strong>{hasilImport.dilewati}</strong> dilewati
+            {hasilImport.duplikatDb > 0 && <> ({hasilImport.duplikatDb} NIK sudah terdaftar di database, tidak ditimpa)</>}.</p>
+          {hasilImport.gagalTotal > hasilImport.gagal?.length && (
+            <p className="mt-1">Menampilkan {hasilImport.gagal.length} dari {hasilImport.gagalTotal} baris bermasalah pertama.</p>
+          )}
           {hasilImport.gagal?.length > 0 && (
             <ul className="mt-2 max-h-48 list-disc overflow-y-auto pl-5">
               {hasilImport.gagal.map((g: any, i: number) => <li key={i}>Baris {g.baris} (NIK {g.nik}): {g.alasan}</li>)}

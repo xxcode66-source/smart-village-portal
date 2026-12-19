@@ -23,6 +23,31 @@ Sistem Informasi Manajemen & Pelayanan Desa Terintegrasi berbasis **Next.js (App
   `riwayat_penduduk` (tanggal, tujuan, keterangan, pencatat), daftar penduduk punya filter cepat
   Aktif/Pindah/Meninggal. Seed demo berisi 1 contoh pindah + 1 contoh meninggal.
 
+## v4 (19 Des 2026) — template persuratan resmi + import monografi penduduk
+
+Dari format surat menyurat & data penduduk yang dikirim pemilik desa:
+
+- **Katalog 18 template surat** (`src/lib/template-surat.ts`) di Admin → Persuratan →
+  tab **Template Surat**: Domisili, Domisili Lembaga, Usaha, SKTM, Belum Menikah,
+  Duda/Janda, Ghaib, Ijin Orang Tua, Beda Nama, Kehilangan, Kematian, Keterangan Umum,
+  Beda Luas, Keterangan Tanah, Ahli Waris, Pengumuman, Surat Perintah, Surat Tugas.
+  Tiap template: form field → preview lembar surat berkop resmi (lambang Garuda +
+  Benteng Pancasila Subang di `public/lambang/`) → **Terbitkan & Simpan** (nomor surat
+  otomatis per kode klasifikasi, data template tersimpan di `isiSuratJson.template`
+  sehingga bisa dirender ulang persis) → Cetak / Simpan PDF. Penandatangan Kepala Desa /
+  Sekretaris Desa bisa diganti di form (nama awal dari env `NEXT_PUBLIC_KEPALA_DESA` /
+  `NEXT_PUBLIC_SEKRETARIS_DESA` — sesuaikan dengan SK perangkat terbaru).
+  Data pribadi warga dari file sumber **tidak** ikut: template hanya placeholder.
+  Pilihan jenis surat di Portal Warga mengikuti katalog ini.
+- **Import Monografi (.xlsx/.csv)** di Admin → Penduduk: menerima format data penduduk
+  desa (header dua tingkat NO · NIK · KK · NAMA LENGKAP · TEMPAT TGL LAHIR · JK ·
+  ALAMAT KAMPUNG/RT/RW · UMUR · SHDK · AGAMA · PENDIDIKAN · PEKERJAAN · AYAH · IBU),
+  maks 10.000 baris / 10 MB, dusun diturunkan dari RW, NIK duplikat (di file maupun
+  database) dilewati dan dilaporkan per baris — data lama tidak ditimpa.
+  Ada tombol **Template Monografi (.xlsx)** untuk unduhan contoh fiktif.
+  Status perkawinan tidak ada di format monografi, terisi "-" untuk dilengkapi manual.
+  **Data penduduk asli jangan diimpor ke demo publik** — impor di MySQL/XAMPP lokal.
+
 ## Cara tercepat: MODE DEMO tanpa XAMPP (data contoh) ⭐
 
 Tidak perlu XAMPP/MySQL sama sekali untuk mencoba. Database demo adalah

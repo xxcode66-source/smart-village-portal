@@ -36,12 +36,26 @@ export async function POST(req: Request) {
   const perihal = String(body.perihal ?? "").trim();
   if (!jenisSurat || !perihal) return NextResponse.json({ error: "Jenis surat dan perihal wajib diisi." }, { status: 400 });
   const kode = String(body.kodeKlasifikasi ?? "470").trim() || "470";
+  // Data template surat (src/lib/template-surat.ts) disimpan apa adanya di
+  // isiSuratJson supaya preview/cetak bisa dirender ulang persis.
+  const template = body.template && typeof body.template === "object" ? {
+    templateId: String(body.template.templateId ?? "").slice(0, 60),
+    nilai: Object.fromEntries(
+      Object.entries(body.template.nilai ?? {}).slice(0, 60)
+        .map(([k, v]) => [String(k).slice(0, 60), String(v ?? "").slice(0, 4000)]),
+    ),
+    penandatangan: {
+      jabatan: String(body.template.penandatangan?.jabatan ?? "Kepala Desa").slice(0, 60),
+      nama: String(body.template.penandatangan?.nama ?? "").slice(0, 120),
+    },
+    tanggalSurat: String(body.template.tanggalSurat ?? "").slice(0, 10),
+  } : null;
 
   if (sesi.tipe === "warga") {
     const surat = await prisma.suratKeluar.create({
       data: {
         kodeKlasifikasi: kode, jenisSurat, nikPemohon: sesi.nik, perihal,
-        isiSuratJson: { keperluan: String(body.keperluan ?? ""), catatan: String(body.catatan ?? "") },
+        isiSuratJson: { keperluan: String(body.keperluan ?? ""), catatan: String(body.catatan ?? ""), ...(template ? { template } : {}) },
         statusPengajuan: "DIAJUKAN_WARGA",
       },
     });
@@ -61,7 +75,7 @@ export async function POST(req: Request) {
       const surat = await prisma.suratKeluar.create({
         data: {
           nomorSurat: await nomorBerikutnya(kode), kodeKlasifikasi: kode, jenisSurat, nikPemohon, perihal,
-          isiSuratJson: { keperluan: String(body.keperluan ?? ""), isi: String(body.isi ?? "") },
+          isiSuratJson: { keperluan: String(body.keperluan ?? ""), isi: String(body.isi ?? ""), ...(template ? { template } : {}) },
           statusPengajuan: "SELESAI", createdBy: sesi.userId,
         },
       });

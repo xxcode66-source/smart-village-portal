@@ -4,6 +4,7 @@ import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import { ShellWarga, Kartu, Loading, ErrorBox, StatusBadge, PesanSukses, GambarKonten, fotoKeDataUrl, api } from "@/components/ui";
 import { rupiah, tanggal, tanggalWaktu, TAHUN_PBB } from "@/lib/format";
+import { TEMPLATE_SURAT } from "@/lib/template-surat";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export default function DashboardWarga() {
@@ -200,7 +201,7 @@ export default function DashboardWarga() {
                 <form onSubmit={(e) => { e.preventDefault(); kirim(() => api("/api/surat", { method: "POST", body: JSON.stringify(suratForm) }), "Permohonan surat terkirim. Pantau statusnya di riwayat bawah."); setSuratForm({ ...suratForm, perihal: "", keperluan: "" }); }} className="mt-3 grid gap-3">
                   <div><label className="label">Jenis Surat</label>
                     <select className="input" value={suratForm.jenisSurat} onChange={(e) => setSuratForm({ ...suratForm, jenisSurat: e.target.value })}>
-                      {["Surat Keterangan Domisili", "Surat Keterangan Usaha", "SKTM", "Surat Keterangan Kelahiran", "Surat Keterangan Kematian", "Surat Pengantar Nikah", "Lainnya"].map((j) => <option key={j}>{j}</option>)}
+                      {[...TEMPLATE_SURAT.filter((t) => t.untukWarga).map((t) => t.nama), "Lainnya"].map((j) => <option key={j}>{j}</option>)}
                     </select></div>
                   <div><label className="label">Perihal</label><input className="input" placeholder="mis. Keterangan domisili untuk melamar kerja" value={suratForm.perihal} onChange={(e) => setSuratForm({ ...suratForm, perihal: e.target.value })} required /></div>
                   <div><label className="label">Keperluan</label><input className="input" placeholder="Untuk keperluan apa" value={suratForm.keperluan} onChange={(e) => setSuratForm({ ...suratForm, keperluan: e.target.value })} /></div>

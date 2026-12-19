@@ -2,6 +2,8 @@
 import { useEffect, useState } from "react";
 import { ShellAdmin, Kartu, Loading, ErrorBox, StatusBadge, api } from "@/components/ui";
 import { tanggal, NAMA_DESA, KECAMATAN, KABUPATEN } from "@/lib/format";
+import { FormTemplateSurat, PreviewSurat, type PayloadTemplate } from "@/components/template-surat";
+import { templateById } from "@/lib/template-surat";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const JENIS = [
@@ -17,6 +19,29 @@ export default function SuratPage() {
   const [form, setForm] = useState({ jenisSurat: JENIS[0][0] as string, kodeKlasifikasi: JENIS[0][1] as string, nikPemohon: "", perihal: "", keperluan: "" });
   const [pemohon, setPemohon] = useState<any>(null);
   const [preview, setPreview] = useState<any>(null);
+  const [tab, setTab] = useState<"template" | "manual">("template");
+
+  async function terbitkanTemplate(p: PayloadTemplate) {
+    const kirim = (nikPemohon: string) => api<any>("/api/surat", {
+      method: "POST",
+      body: JSON.stringify({
+        jenisSurat: p.jenisSurat, kodeKlasifikasi: p.kodeKlasifikasi, perihal: p.perihal, nikPemohon,
+        keperluan: p.nilai.keperluan ?? "",
+        template: { templateId: p.templateId, nilai: p.nilai, penandatangan: p.penandatangan, tanggalSurat: p.tanggalSurat },
+      }),
+    });
+    let d: any;
+    try { d = await kirim(p.nikPemohon); }
+    catch (e) {
+      // NIK belum ada di data penduduk: surat tetap terbit, tanpa tautan pemohon.
+      if (p.nikPemohon && e instanceof Error && /tidak ada di data penduduk|di luar wilayah/.test(e.message)) d = await kirim("");
+      else throw e;
+    }
+    setPesan(`Surat terbit dengan nomor ${d.surat.nomorSurat}.`);
+    setPreview(d.surat);
+    muat();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
 
   async function muat() {
     try { setData(await api("/api/surat")); setError(""); }
@@ -56,7 +81,36 @@ export default function SuratPage() {
       {pesan && <p className="no-print mb-4 rounded-xl bg-teal-50 p-3 text-sm text-teal-900">{pesan}</p>}
       {error && <ErrorBox pesan={error} />}
 
-      {preview && (
+      <div className="no-print mb-5 flex flex-wrap gap-2">
+        {([["template", "📄 Template Surat"], ["manual", "✍️ Buat Manual & Antrean"]] as const).map(([id, label]) => (
+          <button key={id} onClick={() => setTab(id)}
+            className={`rounded-full px-4 py-2 text-sm font-semibold transition ${tab === id ? "bg-teal-700 text-white" : "bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-teal-50"}`}>
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {preview?.isiSuratJson?.template && templateById(preview.isiSuratJson.template.templateId) && (
+        <div className="mb-6">
+          <PreviewSurat
+            template={templateById(preview.isiSuratJson.template.templateId)!}
+            nilai={preview.isiSuratJson.template.nilai ?? {}}
+            nomorSurat={preview.nomorSurat}
+            penandatangan={preview.isiSuratJson.template.penandatangan ?? { jabatan: "Kepala Desa", nama: "" }}
+            tanggalSurat={preview.isiSuratJson.template.tanggalSurat ?? ""}
+          />
+          <div className="no-print mt-4 flex justify-center gap-2">
+            <button className="btn" onClick={() => window.print()}>Cetak / Simpan PDF</button>
+            <button className="btn-ghost" onClick={() => setPreview(null)}>Tutup Preview</button>
+          </div>
+        </div>
+      )}
+
+      {tab === "template" && !preview?.isiSuratJson?.template && (
+        <FormTemplateSurat onTerbitkan={terbitkanTemplate} />
+      )}
+
+      {preview && !preview.isiSuratJson?.template && (
         <div className="card print-area mb-6">
           <div className="border-b-4 border-double border-slate-800 pb-3 text-center">
             <p className="text-sm font-semibold tracking-wide uppercase">Pemerintah {KABUPATEN}</p>
@@ -87,6 +141,7 @@ export default function SuratPage() {
         </div>
       )}
 
+      {tab === "manual" && (
       <div className="no-print grid gap-4 lg:grid-cols-5">
         <div className="lg:col-span-2">
           <Kartu>
@@ -132,6 +187,7 @@ export default function SuratPage() {
           </Kartu>
         </div>
       </div>
+      )}
     </ShellAdmin>
   );
 }
