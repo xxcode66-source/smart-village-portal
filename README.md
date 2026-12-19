@@ -48,6 +48,33 @@ Dari format surat menyurat & data penduduk yang dikirim pemilik desa:
   Status perkawinan tidak ada di format monografi, terisi "-" untuk dilengkapi manual.
   **Data penduduk asli jangan diimpor ke demo publik** — impor di MySQL/XAMPP lokal.
 
+## v5 (19 Des 2026) — PBB rapi: taut NIK, mutasi A→B, modal & zoom
+
+PBB masih **data dummy**, tapi dirapikan:
+
+- **Tambah SPPT** di Admin → PBB: NOP (PBB ID, titik/spasi dibersihkan),
+  nama WP, alamat objek, **dropdown dusun → RW → RT** (bukan ketik bebas),
+  luas bumi/bangunan, nominal + tagihan mulai tahun, opsional langsung
+  **taut ke NIK pemilik** (cari nama/NIK, bukan ketik 16 digit).
+- **Taut manual & mutasi pemilik (A → B)**: SPPT belum tertaut tidak muncul
+  di Portal Warga siapa pun. RT/perangkat wilayahnya menautkan dari tombol
+  di kartu; kalau berpindah tangan (jual-beli/waris/hibah/koreksi), tombol
+  **Mutasi Pemilik** mengganti pemilik aktual ke B — A jadi riwayat lama
+  (tidak dihapus), B aktif dan PBB-nya muncul di Portal Warga B, tercatat
+  di audit log. Ada opsi sekalian mengganti nama WP tampil di sistem;
+  nama tercetak di SPPT fisik tetap urusan Bapenda kabupaten.
+  RBAC server-side: RT hanya wilayahnya, Kades monitoring.
+- **Card PBB baru** (Admin PBB, profil warga, Portal Warga): kepala kartu
+  pemilik aktual + NIK + badge tunggakan, chip NOP/wilayah/luas, tahun-tahun
+  jadi pil rapi. Klik kartu → **modal detail besar yang bisa di-zoom**.
+  Ringkasan SPPT/tertaut/belum tertaut/tunggakan + filter dusun/RW/RT/status.
+- **Marketplace**: klik card produk → **modal detail**; klik gambarnya →
+  modal gambar **zoom in/out** (tombol +/−, klik gambar, Esc).
+- **Galeri**: klik foto → detail + tombol sebelum/sesudah; klik gambar →
+  **zoom** yang sama. Foto bukti setoran PBB juga bisa di-zoom.
+- Seed dummy PBB jadi 7 SPPT: termasuk 1 contoh **belum tertaut** (latihan
+  taut manual) dan 1 contoh **hasil mutasi** (pemilik lama jadi riwayat).
+
 ## Cara tercepat: MODE DEMO tanpa XAMPP (data contoh) ⭐
 
 Tidak perlu XAMPP/MySQL sama sekali untuk mencoba. Database demo adalah

@@ -13,7 +13,7 @@ export async function GET() {
     // keluarga sendiri dari sesi login, bukan data orang lain.
     prisma.penduduk.findMany({ where: { noKk: penduduk.noKk }, select: { nik: true, namaLengkap: true, hubunganKeluarga: true, tanggalLahir: true, jenisKelamin: true, statusPenduduk: true, tanggalStatus: true, tujuanPindah: true }, orderBy: { tanggalLahir: "asc" } }),
     prisma.bansosWarga.findMany({ where: { nik: warga.nik } }),
-    prisma.pbbKepemilikan.findMany({ where: { nikPemilik: warga.nik }, include: { sppt: { include: { tagihan: { orderBy: { tahun: "asc" } } } } } }),
+    prisma.pbbKepemilikan.findMany({ where: { nikPemilik: warga.nik, statusKepemilikan: "AKTIF" }, include: { sppt: { include: { tagihan: { orderBy: { tahun: "asc" } } } } } }),
     prisma.suratKeluar.findMany({ where: { nikPemohon: warga.nik }, orderBy: { createdAt: "desc" } }),
     prisma.pengajuanPerubahanData.findMany({ where: { nik: warga.nik }, orderBy: { createdAt: "desc" } }),
     prisma.pbbSetoran.findMany({ where: { nikPembayar: warga.nik }, orderBy: { createdAt: "desc" }, take: 30 }),

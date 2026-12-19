@@ -77,16 +77,33 @@ async function main() {
     { nop: "320000000100100011", namaWpSppt: "Slamet (pemilik lama)", alamatObjek: "Sawah Blok A, Dusun 1", dusun: "Dusun 1", rw: "001", rt: "001", luasBumi: 1500, luasBangunan: 0, nikPemilik: "3200000000000001", nominal: 85000, tunggakan: [] as number[] },
     { nop: "320000000100200020", namaWpSppt: "Joko Prasetyo", alamatObjek: "Jl. Contoh No. 8, Dusun 1", dusun: "Dusun 1", rw: "002", rt: "002", luasBumi: 180, luasBangunan: 70, nikPemilik: "3200000000000004", nominal: 120000, tunggakan: [2025, 2026] },
     { nop: "320000000200100030", namaWpSppt: "Agus Wijaya", alamatObjek: "Jl. Melati No. 3, Dusun 2", dusun: "Dusun 2", rw: "003", rt: "001", luasBumi: 250, luasBangunan: 110, nikPemilik: "3200000000000006", nominal: 210000, tunggakan: [] as number[] },
+    // v5 contoh rapi: SPPT belum tertaut NIK (buat latihan tombol Tautkan Manual -> H. Mahmud).
+    { nop: "320000000300300040", namaWpSppt: "H. Mahmud", alamatObjek: "Jl. Kenanga No. 21, Dusun 3", dusun: "Dusun 3", rw: "004", rt: "003", luasBumi: 320, luasBangunan: 140, nikPemilik: null, nominal: 275000, tunggakan: [2026] },
+    // v5 contoh mutasi: SPPT masih nama pemilik lama, pemilik aktual Fitri (jual beli contoh),
+    // Rudi jadi riwayat lama. Buat latihan tombol Mutasi Pemilik A -> B.
+    { nop: "320000000200600050", namaWpSppt: "Pemilik Lama (Contoh Mutasi)", alamatObjek: "Jl. Melati No. 9, Dusun 2", dusun: "Dusun 2", rw: "006", rt: "001", luasBumi: 160, luasBangunan: 80, nikPemilik: "3200000000000012", nominal: 135000, tunggakan: [] as number[], riwayat: { nik: "3200000000000011", keterangan: "Contoh mutasi (jual beli): berpindah ke Fitri Rahmawati, dicatat perangkat desa. Data dummy." } },
+    { nop: "320000000100200060", namaWpSppt: "Rina Prasetyo", alamatObjek: "Warung Jl. Contoh No. 8, Dusun 1", dusun: "Dusun 1", rw: "002", rt: "002", luasBumi: 90, luasBangunan: 60, nikPemilik: "3200000000000005", nominal: 95000, tunggakan: [] as number[] },
   ];
   for (const s of sppt) {
     await prisma.pbbSppt.upsert({
       where: { nop: s.nop }, update: {},
       create: { nop: s.nop, namaWpSppt: s.namaWpSppt, alamatObjek: s.alamatObjek, dusun: s.dusun, rw: s.rw, rt: s.rt, luasBumi: s.luasBumi, luasBangunan: s.luasBangunan },
     });
-    await prisma.pbbKepemilikan.upsert({
-      where: { nikPemilik_nop: { nikPemilik: s.nikPemilik, nop: s.nop } }, update: {},
-      create: { nikPemilik: s.nikPemilik, nop: s.nop, statusKepemilikan: "AKTIF", keterangan: s.namaWpSppt.includes("pemilik lama") ? "SPPT masih atas nama pemilik lama; pemilik aktual Budi Santoso." : null },
-    });
+    if (s.nikPemilik) {
+      await prisma.pbbKepemilikan.upsert({
+        where: { nikPemilik_nop: { nikPemilik: s.nikPemilik, nop: s.nop } },
+        update: { statusKepemilikan: "AKTIF" },
+        create: { nikPemilik: s.nikPemilik, nop: s.nop, statusKepemilikan: "AKTIF", keterangan: s.namaWpSppt.includes("pemilik lama") ? "SPPT masih atas nama pemilik lama; pemilik aktual Budi Santoso." : null },
+      });
+    }
+    const riwayat = (s as { riwayat?: { nik: string; keterangan: string } }).riwayat;
+    if (riwayat) {
+      await prisma.pbbKepemilikan.upsert({
+        where: { nikPemilik_nop: { nikPemilik: riwayat.nik, nop: s.nop } },
+        update: { statusKepemilikan: "RIWAYAT_LAMA", keterangan: riwayat.keterangan },
+        create: { nikPemilik: riwayat.nik, nop: s.nop, statusKepemilikan: "RIWAYAT_LAMA", keterangan: riwayat.keterangan },
+      });
+    }
     for (let tahun = 2019; tahun <= 2026; tahun++) {
       const lunas = !s.tunggakan.includes(tahun);
       await prisma.pbbTagihan.upsert({
@@ -240,7 +257,7 @@ async function main() {
     }
   }
 
-  console.log("Seed selesai: 14 penduduk dummy (12 aktif + 1 contoh pindah + 1 contoh meninggal), 9 akun perangkat, 1 akun warga, bansos, 4 SPPT PBB (2019-2026), surat, jadwal, arsip, profil/berita/galeri/marketplace/setoran/laporan contoh, histori pindah/meninggal v3.");
+  console.log("Seed selesai: 14 penduduk dummy (12 aktif + 1 contoh pindah + 1 contoh meninggal), 9 akun perangkat, 1 akun warga, bansos, 7 SPPT PBB dummy rapi (2019-2026, 1 belum tertaut + 1 contoh mutasi), surat, jadwal, arsip, profil/berita/galeri/marketplace/setoran/laporan contoh, histori pindah/meninggal v3.");
 }
 
 main()

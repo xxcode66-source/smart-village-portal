@@ -3,8 +3,9 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import { ShellWarga, Kartu, Loading, ErrorBox, StatusBadge, PesanSukses, GambarKonten, fotoKeDataUrl, api } from "@/components/ui";
-import { rupiah, tanggal, tanggalWaktu, TAHUN_PBB } from "@/lib/format";
+import { rupiah, tanggal, tanggalWaktu } from "@/lib/format";
 import { TEMPLATE_SURAT } from "@/lib/template-surat";
+import { KartuPbb } from "@/components/kartu-pbb";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export default function DashboardWarga() {
@@ -167,28 +168,18 @@ export default function DashboardWarga() {
                 </Kartu>
               )}
 
-              {data.kepemilikan.map((k: any) => (
-                <Kartu key={k.id}>
-                  <h3 className="font-extrabold text-emerald-950">NOP {k.sppt.nop}</h3>
-                  <p className="text-sm text-slate-500">Nama di SPPT: {k.sppt.namaWpSppt} · {k.sppt.alamatObjek} · Bumi {k.sppt.luasBumi} m², Bangunan {k.sppt.luasBangunan} m²</p>
-                  <div className="mt-3 grid grid-cols-4 gap-2">
-                    {TAHUN_PBB.map((t) => {
-                      const tag = k.sppt.tagihan.find((x: any) => x.tahun === t);
-                      if (!tag) return <div key={t} className="rounded-xl bg-slate-50 p-2 text-center text-xs text-slate-400">{t}<span className="block">-</span></div>;
-                      if (tag.statusBayar === "LUNAS") return (
-                        <div key={t} className="rounded-xl bg-emerald-50 p-2 text-center text-xs font-bold text-emerald-700">{t}<span className="block">✅ Lunas</span></div>
-                      );
-                      return (
-                        <button key={t} onClick={() => setBuktiForm({ nop: k.sppt.nop, tahun: t, nominal: tag.nominalPajak, bukti: "", keterangan: "" })}
-                          className="rounded-xl bg-red-50 p-2 text-center text-xs font-bold text-red-600 transition active:scale-95">
-                          {t}<span className="block">{rupiah(tag.nominalPajak)}</span>
-                          <span className="mt-1 block rounded-md bg-teal-700 px-1 py-1 text-[11px] text-white">📷 Upload Bukti</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </Kartu>
-              ))}
+              <div className="grid gap-4">
+                {data.kepemilikan.map((k: any) => (
+                  <KartuPbb
+                    key={k.id}
+                    sppt={{ ...k.sppt, kepemilikan: [{ ...k, penduduk: { namaLengkap: p.namaLengkap, nik: p.nik } }] }}
+                    pemilik={{ namaLengkap: p.namaLengkap, nik: p.nik }}
+                    keterangan={k.keterangan}
+                    onTahunBelumBayar={(tag) => setBuktiForm({ nop: k.sppt.nop, tahun: tag.tahun, nominal: tag.nominalPajak, bukti: "", keterangan: "" })}
+                    labelTahunBelumBayar="📷 Upload Bukti"
+                  />
+                ))}
+              </div>
               {data.kepemilikan.length === 0 && <Kartu><p className="text-sm text-slate-500">Belum ada objek PBB tertaut ke NIK Anda. Hubungi perangkat desa bila Anda punya SPPT.</p></Kartu>}
             </div>
           )}

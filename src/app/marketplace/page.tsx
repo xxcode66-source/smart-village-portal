@@ -46,7 +46,7 @@ export default function MarketplacePage() {
           </motion.h1>
           <motion.p initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.14 }} className="mt-2 max-w-2xl text-sm text-orange-50 sm:text-base">
             Belanja produk UMKM tetangga sendiri: hasil tani, makanan, kerajinan, dan jasa.
-            Klik tombol WhatsApp untuk pesan langsung ke penjual — tanpa perantara.
+            Klik kartu produk untuk detailnya, klik gambarnya untuk zoom, lalu pesan langsung ke penjual lewat WhatsApp — tanpa perantara.
           </motion.p>
           <div className="relative mt-5 max-w-xl">
             <input

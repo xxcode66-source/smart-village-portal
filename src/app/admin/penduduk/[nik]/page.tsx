@@ -3,7 +3,8 @@ import { use, useEffect, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import { ShellAdmin, Kartu, Loading, ErrorBox, StatusBadge, PesanSukses, api } from "@/components/ui";
-import { rupiah, tanggal, TAHUN_PBB } from "@/lib/format";
+import { tanggal } from "@/lib/format";
+import { KartuPbb } from "@/components/kartu-pbb";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export default function Citizen360({ params }: { params: Promise<{ nik: string }> }) {
@@ -137,19 +138,22 @@ export default function Citizen360({ params }: { params: Promise<{ nik: string }
             {data.surat.length === 0 ? <p className="text-sm text-slate-500">Belum ada surat atas NIK ini.</p> : <ul className="divide-y divide-slate-100 text-sm">{data.surat.map((s: any) => <li key={s.id} className="flex justify-between py-2.5"><span><strong>{s.jenisSurat}</strong><span className="block text-slate-500">{s.nomorSurat ?? "belum bernomor"} · {tanggal(s.createdAt)} · {s.perihal}</span></span><StatusBadge status={s.statusPengajuan} /></li>)}</ul>}
           </Kartu>}
           {tab === "pbb" && <div className="space-y-4">
-            {data.kepemilikan.length === 0 && <Kartu><p className="text-sm text-slate-500">Tidak ada NOP tertaut ke NIK ini.</p></Kartu>}
-            {data.kepemilikan.map((k: any) => {
-              const tunggakan = k.sppt.tagihan.filter((t: any) => t.statusBayar === "BELUM_BAYAR");
-              return <Kartu key={k.id}>
-                <h3 className="font-bold">NOP {k.sppt.nop} <span className="badge bg-slate-100 text-slate-600">{k.statusKepemilikan.replaceAll("_", " ")}</span></h3>
-                <p className="text-sm text-slate-500">Nama WP di SPPT: <strong>{k.sppt.namaWpSppt}</strong> · {k.sppt.alamatObjek}</p>
-                {tunggakan.length > 0 && <p className="mt-1 text-sm font-semibold text-red-600">Tunggakan: {tunggakan.map((t: any) => t.tahun).join(", ")} = {rupiah(tunggakan.reduce((a: number, t: any) => a + t.nominalPajak, 0))}</p>}
-                <div className="mt-3 overflow-x-auto"><table className="w-full text-center text-xs">
-                  <thead><tr>{TAHUN_PBB.map((t) => <th key={t} className="border-b p-1.5">{t}</th>)}</tr></thead>
-                  <tbody><tr>{TAHUN_PBB.map((t) => { const tag = k.sppt.tagihan.find((x: any) => x.tahun === t); return <td key={t} className={`border-b p-1.5 font-semibold ${tag?.statusBayar === "LUNAS" ? "text-emerald-700" : "bg-red-50 text-red-600"}`}>{tag ? (tag.statusBayar === "LUNAS" ? "Lunas" : rupiah(tag.nominalPajak)) : "-"}</td>; })}</tr></tbody>
-                </table></div>
-              </Kartu>;
-            })}
+            <p className="text-sm text-slate-500">
+              Objek PBB yang tertaut ke NIK <strong>{p.namaLengkap}</strong>. Klik kartu/namanya untuk detail besar yang bisa di-zoom.
+              Pindah tangan? Mutasinya dilakukan RT/perangkat dari menu <strong>PBB &amp; Setoran RT</strong> (tombol Mutasi Pemilik A → B).
+            </p>
+            {data.kepemilikan.length === 0 && <Kartu><p className="text-sm text-slate-500">Tidak ada NOP tertaut ke NIK ini. Kalau warga ini punya SPPT, tautkan dari menu PBB (tombol Tautkan ke NIK di kartu SPPT-nya).</p></Kartu>}
+            <div className="grid gap-4 xl:grid-cols-2">
+              {data.kepemilikan.map((k: any) => (
+                <KartuPbb
+                  key={k.id}
+                  sppt={{ ...k.sppt, kepemilikan: [{ ...k, penduduk: { namaLengkap: p.namaLengkap, nik: p.nik } }] }}
+                  pemilik={{ namaLengkap: p.namaLengkap, nik: p.nik }}
+                  statusKepemilikan={k.statusKepemilikan}
+                  keterangan={k.keterangan}
+                />
+              ))}
+            </div>
           </div>}
           {tab === "bansos" && <div className="grid gap-4 sm:grid-cols-2">
             {data.bansos.length === 0 && <Kartu><p className="text-sm text-slate-500">Tidak ada bansos tercatat.</p></Kartu>}

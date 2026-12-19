@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { GambarKonten, Loading } from "@/components/ui";
+import { GambarKonten, Loading, ModalGambarZoom } from "@/components/ui";
 import { usePublik, HalamanPublik, KepalaHalaman, Kosong } from "@/components/publik";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -9,6 +9,7 @@ export default function GaleriPage() {
   const { konten } = usePublik();
   const [kategori, setKategori] = useState("Semua");
   const [terpilih, setTerpilih] = useState<any>(null);
+  const [zoom, setZoom] = useState(false);
   const galeri: any[] = konten?.galeri ?? [];
   const daftarKategori = ["Semua", ...new Set(galeri.map((g) => g.kategori))];
   const tampil = galeri.filter((g) => kategori === "Semua" || g.kategori === kategori);
@@ -17,7 +18,7 @@ export default function GaleriPage() {
     <HalamanPublik profil={konten?.profil}>
       <KepalaHalaman
         eyebrow="Dokumentasi" ikon="🖼️" judul="Galeri Desa"
-        sub="Kegiatan, fasilitas, dan suasana Desa Kasomalang Kulon. Ketuk foto untuk melihat lebih besar."
+        sub="Kegiatan, fasilitas, dan suasana Desa Kasomalang Kulon. Ketuk foto untuk detail, ketuk lagi gambarnya untuk zoom."
       />
       <main className="mx-auto max-w-7xl px-4 py-8 sm:py-10">
         <div className="tanpa-scrollbar mb-6 flex gap-2 overflow-x-auto pb-1">
@@ -61,17 +62,44 @@ export default function GaleriPage() {
             onClick={() => setTerpilih(null)} role="dialog" aria-label={terpilih.judul}>
             <motion.figure initial={{ scale: 0.92, y: 16 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.95, opacity: 0 }}
               className="w-full max-w-3xl overflow-hidden rounded-3xl bg-white shadow-2xl" onClick={(e) => e.stopPropagation()}>
-              <GambarKonten src={terpilih.gambarUrl} judul={terpilih.judul} kategori={terpilih.kategori} tinggi="h-72 sm:h-[28rem]" />
+              <div className="relative">
+                <button type="button" onClick={() => setZoom(true)} className="block w-full cursor-zoom-in" title="Klik gambar untuk zoom">
+                  <GambarKonten src={terpilih.gambarUrl} judul={terpilih.judul} kategori={terpilih.kategori} tinggi="h-72 sm:h-[28rem]" />
+                </button>
+                <span className="badge absolute right-3 bottom-3 bg-black/55 text-white">🔍 Klik gambar untuk zoom</span>
+                {tampil.length > 1 && (
+                  <>
+                    <button type="button" aria-label="Foto sebelumnya"
+                      className="absolute top-1/2 left-3 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/95 text-lg font-bold text-slate-900 shadow transition active:scale-95"
+                      onClick={() => { const i = tampil.findIndex((g: any) => g.id === terpilih.id); setTerpilih(tampil[(i - 1 + tampil.length) % tampil.length]); }}>‹</button>
+                    <button type="button" aria-label="Foto berikutnya"
+                      className="absolute top-1/2 right-3 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/95 text-lg font-bold text-slate-900 shadow transition active:scale-95"
+                      onClick={() => { const i = tampil.findIndex((g: any) => g.id === terpilih.id); setTerpilih(tampil[(i + 1) % tampil.length]); }}>›</button>
+                  </>
+                )}
+              </div>
               <figcaption className="p-5">
                 <span className="badge bg-teal-100 text-teal-800">{terpilih.kategori}</span>
                 <p className="mt-2 text-lg font-extrabold text-emerald-950">{terpilih.judul}</p>
                 {terpilih.deskripsi && <p className="mt-1 text-sm text-slate-500">{terpilih.deskripsi}</p>}
-                <button className="btn mt-4 w-full" onClick={() => setTerpilih(null)}>Tutup</button>
+                <div className="mt-4 flex gap-2">
+                  <button className="btn flex-1" onClick={() => setZoom(true)}>🔍 Zoom Gambar</button>
+                  <button className="btn-ghost flex-1" onClick={() => setTerpilih(null)}>Tutup</button>
+                </div>
               </figcaption>
             </motion.figure>
           </motion.div>
         )}
       </AnimatePresence>
+      {zoom && terpilih && (
+        <ModalGambarZoom
+          src={terpilih.gambarUrl}
+          judul={terpilih.judul}
+          kategori={terpilih.kategori}
+          keterangan={terpilih.deskripsi ?? undefined}
+          onClose={() => setZoom(false)}
+        />
+      )}
     </HalamanPublik>
   );
 }

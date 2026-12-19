@@ -1,8 +1,8 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { motion, useInView, animate } from "framer-motion";
-import { NavPublik, Kartu, GambarKonten } from "@/components/ui";
+import { motion, useInView, animate, AnimatePresence } from "framer-motion";
+import { NavPublik, Kartu, GambarKonten, ModalGambarZoom } from "@/components/ui";
 import { rupiah, tanggal, tanggalWaktu, NAMA_DESA, KECAMATAN, KABUPATEN } from "@/lib/format";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -130,36 +130,124 @@ export function KartuBerita({ b, delay = 0, besar = false }: { b: any; delay?: n
 }
 
 export function KartuProduk({ p, delay = 0 }: { p: any; delay?: number }) {
+  const [detail, setDetail] = useState(false);
+  const [zoomGambar, setZoomGambar] = useState(false);
   const wa = String(p.noWa).replace(/^0/, "62").replace(/\D/g, "");
+  const linkWa = `https://wa.me/${wa}?text=${encodeURIComponent(`Halo, saya lihat produk "${p.namaProduk}" (${rupiah(p.harga)}/${p.satuan}) di Marketplace ${NAMA_DESA}. Masih tersedia?`)}`;
+
+  useEffect(() => {
+    if (!detail) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setDetail(false); };
+    window.addEventListener("keydown", onKey);
+    document.body.style.overflow = "hidden";
+    return () => { window.removeEventListener("keydown", onKey); document.body.style.overflow = ""; };
+  }, [detail]);
+
   return (
-    <motion.article
-      initial={{ opacity: 0, y: 16 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-30px" }}
-      transition={{ delay, duration: 0.3 }}
-      className="kartu-3d group flex h-full flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm"
-    >
-      <div className="relative">
-        <GambarKonten src={p.gambarUrl} judul={p.namaProduk} kategori={p.kategori} tinggi="h-32 sm:h-44" />
-        <span className="badge absolute top-2 left-2 bg-white/95 text-teal-800 shadow-sm">{p.kategori}</span>
-        {p.stok != null && p.stok <= 5 && <span className="badge absolute top-2 right-2 bg-red-600 text-white shadow-sm">Stok {p.stok}</span>}
-      </div>
-      <div className="flex flex-1 flex-col p-3 sm:p-4">
-        <h3 className="line-clamp-2 min-h-10 leading-snug font-bold text-emerald-950">{p.namaProduk}</h3>
-        <p className="mt-1 text-lg font-extrabold text-orange-600 sm:text-xl">
-          {rupiah(p.harga)}<span className="text-xs font-medium text-slate-400"> /{p.satuan}</span>
-        </p>
-        <p className="mt-1 line-clamp-2 hidden text-sm text-slate-500 sm:block">{p.deskripsi}</p>
-        <p className="mt-2 text-xs text-slate-400">🏪 {p.namaPenjual}</p>
-        <p className="text-xs text-slate-400">📍 {p.dusun} RT {p.rt}/RW {p.rw}{p.stok != null ? ` · stok ${p.stok}` : ""}</p>
-        <a
-          href={`https://wa.me/${wa}?text=${encodeURIComponent(`Halo, saya lihat produk "${p.namaProduk}" (${rupiah(p.harga)}/${p.satuan}) di Marketplace ${NAMA_DESA}. Masih tersedia?`)}`}
-          target="_blank" rel="noreferrer"
-          className="mt-auto inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-teal-700 px-3 py-2.5 pt-2.5 text-[13px] font-bold text-white shadow-sm transition hover:bg-teal-800 active:scale-[0.97]"
-          style={{ marginTop: "auto" }}
-        >
-          💬 Pesan via WhatsApp
-        </a>
-      </div>
-    </motion.article>
+    <>
+      <motion.article
+        initial={{ opacity: 0, y: 16 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-30px" }}
+        transition={{ delay, duration: 0.3 }}
+        onClick={() => setDetail(true)}
+        className="kartu-3d group flex h-full cursor-pointer flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm"
+        title="Klik untuk detail produk"
+      >
+        <div className="relative">
+          <GambarKonten src={p.gambarUrl} judul={p.namaProduk} kategori={p.kategori} tinggi="h-32 sm:h-44" />
+          <span className="badge absolute top-2 left-2 bg-white/95 text-teal-800 shadow-sm">{p.kategori}</span>
+          {p.stok != null && p.stok <= 5 && <span className="badge absolute top-2 right-2 bg-red-600 text-white shadow-sm">Stok {p.stok}</span>}
+          <span className="badge absolute right-2 bottom-2 bg-black/55 text-white opacity-0 transition group-hover:opacity-100">🔍 Detail</span>
+        </div>
+        <div className="flex flex-1 flex-col p-3 sm:p-4">
+          <h3 className="line-clamp-2 min-h-10 leading-snug font-bold text-emerald-950">{p.namaProduk}</h3>
+          <p className="mt-1 text-lg font-extrabold text-orange-600 sm:text-xl">
+            {rupiah(p.harga)}<span className="text-xs font-medium text-slate-400"> /{p.satuan}</span>
+          </p>
+          <p className="mt-1 line-clamp-2 hidden text-sm text-slate-500 sm:block">{p.deskripsi}</p>
+          <p className="mt-2 text-xs text-slate-400">🏪 {p.namaPenjual}</p>
+          <p className="text-xs text-slate-400">📍 {p.dusun} RT {p.rt}/RW {p.rw}{p.stok != null ? ` · stok ${p.stok}` : ""}</p>
+          <a
+            href={linkWa}
+            target="_blank" rel="noreferrer"
+            onClick={(e) => e.stopPropagation()}
+            className="mt-auto inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-teal-700 px-3 py-2.5 text-[13px] font-bold text-white shadow-sm transition hover:bg-teal-800 active:scale-[0.97]"
+            style={{ marginTop: "auto" }}
+          >
+            💬 Pesan via WhatsApp
+          </a>
+        </div>
+      </motion.article>
+
+      {/* Modal detail produk: klik gambar di dalamnya untuk zoom */}
+      <AnimatePresence>
+        {detail && (
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[60] flex items-end justify-center bg-black/70 backdrop-blur-sm sm:items-center sm:p-4"
+            onClick={() => setDetail(false)} role="dialog" aria-modal="true" aria-label={p.namaProduk}>
+            <motion.div initial={{ y: 40, scale: 0.98 }} animate={{ y: 0, scale: 1 }} exit={{ y: 24, opacity: 0 }}
+              className="max-h-[94vh] w-full max-w-2xl overflow-y-auto rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl"
+              onClick={(e) => e.stopPropagation()}>
+              <div className="relative">
+                <button type="button" onClick={() => setZoomGambar(true)} className="block w-full cursor-zoom-in"
+                  title="Klik gambar untuk zoom">
+                  <GambarKonten src={p.gambarUrl} judul={p.namaProduk} kategori={p.kategori} tinggi="h-64 sm:h-80" />
+                </button>
+                <span className="badge absolute top-3 left-3 bg-white/95 text-teal-800 shadow-sm">{p.kategori}</span>
+                {p.stok != null && p.stok <= 5 && <span className="badge absolute top-3 right-14 bg-red-600 text-white shadow-sm">Stok tinggal {p.stok}</span>}
+                <button type="button" aria-label="Tutup detail produk" onClick={() => setDetail(false)}
+                  className="absolute top-3 right-3 flex h-10 w-10 items-center justify-center rounded-full bg-white font-bold text-slate-900 shadow transition active:scale-95">✕</button>
+                <span className="badge absolute right-3 bottom-3 bg-black/55 text-white">🔍 Klik gambar untuk zoom</span>
+              </div>
+              <div className="p-5 sm:p-6">
+                <h3 className="text-xl leading-snug font-extrabold text-emerald-950 sm:text-2xl">{p.namaProduk}</h3>
+                <p className="mt-2 text-3xl font-extrabold text-orange-600">
+                  {rupiah(p.harga)}<span className="text-sm font-medium text-slate-400"> /{p.satuan}</span>
+                </p>
+                <p className="mt-3 leading-relaxed whitespace-pre-line text-slate-600">{p.deskripsi}</p>
+                <dl className="mt-5 grid grid-cols-2 gap-3 text-sm">
+                  <div className="rounded-2xl bg-slate-50 p-3.5 ring-1 ring-slate-100">
+                    <dt className="text-xs font-bold tracking-wide text-slate-500 uppercase">Penjual</dt>
+                    <dd className="mt-0.5 font-bold text-emerald-950">🏪 {p.namaPenjual}</dd>
+                  </div>
+                  <div className="rounded-2xl bg-slate-50 p-3.5 ring-1 ring-slate-100">
+                    <dt className="text-xs font-bold tracking-wide text-slate-500 uppercase">Lokasi</dt>
+                    <dd className="mt-0.5 font-bold text-emerald-950">📍 {p.dusun} RT {p.rt}/RW {p.rw}</dd>
+                  </div>
+                  <div className="rounded-2xl bg-slate-50 p-3.5 ring-1 ring-slate-100">
+                    <dt className="text-xs font-bold tracking-wide text-slate-500 uppercase">Stok</dt>
+                    <dd className="mt-0.5 font-bold text-emerald-950">{p.stok != null ? `${p.stok} ${p.satuan}` : "Tanya penjual"}</dd>
+                  </div>
+                  <div className="rounded-2xl bg-slate-50 p-3.5 ring-1 ring-slate-100">
+                    <dt className="text-xs font-bold tracking-wide text-slate-500 uppercase">Kategori</dt>
+                    <dd className="mt-0.5 font-bold text-emerald-950">{p.kategori}</dd>
+                  </div>
+                </dl>
+                <div className="mt-6 flex flex-col gap-2 sm:flex-row">
+                  <a href={linkWa} target="_blank" rel="noreferrer"
+                    className="inline-flex flex-1 items-center justify-center gap-2 rounded-2xl bg-teal-700 px-5 py-3.5 font-extrabold text-white shadow-sm transition hover:bg-teal-800 active:scale-[0.98]">
+                    💬 Pesan via WhatsApp
+                  </a>
+                  <button type="button" onClick={() => setZoomGambar(true)} className="btn-ghost !rounded-2xl !px-5 !py-3.5">
+                    🔍 Zoom Gambar
+                  </button>
+                </div>
+                <p className="mt-3 text-center text-xs text-slate-400">Transaksi langsung dengan penjual warga — desa hanya menyediakan etalasenya.</p>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {zoomGambar && (
+        <ModalGambarZoom
+          src={p.gambarUrl}
+          judul={p.namaProduk}
+          kategori={p.kategori}
+          keterangan={`${rupiah(p.harga)}/${p.satuan} · ${p.namaPenjual} · ${p.dusun} RT ${p.rt}/RW ${p.rw}`}
+          onClose={() => setZoomGambar(false)}
+        />
+      )}
+    </>
   );
 }
 

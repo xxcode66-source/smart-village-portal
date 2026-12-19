@@ -1,4 +1,5 @@
 "use client";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { motion } from "framer-motion";
@@ -285,6 +286,60 @@ export function GambarKonten({ src, judul, kategori, tinggi = "h-40" }: { src?: 
       <span className="text-2xl" aria-hidden>🏡</span>
       <span className="text-sm font-bold">{kategori || "Desa Kasomalang Kulon"}</span>
       <span className="text-[11px] text-white/80">Foto menyusul dari admin desa</span>
+    </div>
+  );
+}
+
+/**
+ * Modal gambar layar penuh yang bisa di-zoom: tombol +/−, klik gambar
+ * untuk zoom 2x / kembali, geser (scroll) saat ter-zoom, Esc / klik
+ * latar untuk tutup. Dipakai marketplace, galeri, dan bukti PBB.
+ */
+export function ModalGambarZoom({
+  src, judul, kategori, keterangan, onClose,
+}: {
+  src?: string | null; judul: string; kategori?: string; keterangan?: string; onClose: () => void;
+}) {
+  const [zoom, setZoom] = useState(1);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+      if (e.key === "+" || e.key === "=") setZoom((z) => Math.min(4, +(z + 0.5).toFixed(2)));
+      if (e.key === "-") setZoom((z) => Math.max(1, +(z - 0.5).toFixed(2)));
+    };
+    window.addEventListener("keydown", onKey);
+    document.body.style.overflow = "hidden";
+    return () => { window.removeEventListener("keydown", onKey); document.body.style.overflow = ""; };
+  }, [onClose]);
+  return (
+    <div className="fixed inset-0 z-[70] flex flex-col bg-black/90 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label={judul}
+      onClick={onClose}>
+      <div className="flex items-center gap-2 px-4 py-3 text-white" onClick={(e) => e.stopPropagation()}>
+        <p className="min-w-0 flex-1 truncate font-bold">{judul}</p>
+        <button type="button" aria-label="Perkecil gambar" disabled={zoom <= 1}
+          className="flex h-10 w-10 items-center justify-center rounded-full bg-white/15 text-xl font-bold transition active:scale-95 disabled:opacity-40"
+          onClick={() => setZoom((z) => Math.max(1, +(z - 0.5).toFixed(2)))}>−</button>
+        <span className="w-14 text-center text-sm font-bold">{Math.round(zoom * 100)}%</span>
+        <button type="button" aria-label="Perbesar gambar" disabled={zoom >= 4}
+          className="flex h-10 w-10 items-center justify-center rounded-full bg-white/15 text-xl font-bold transition active:scale-95 disabled:opacity-40"
+          onClick={() => setZoom((z) => Math.min(4, +(z + 0.5).toFixed(2)))}>+</button>
+        <button type="button" className="rounded-full bg-white/15 px-3.5 py-2 text-sm font-bold transition active:scale-95"
+          onClick={() => setZoom(1)}>Reset</button>
+        <button type="button" aria-label="Tutup gambar" className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-lg font-bold text-slate-900 transition active:scale-95"
+          onClick={onClose}>✕</button>
+      </div>
+      <div className="flex-1 overflow-auto px-4 pb-4" onClick={(e) => e.stopPropagation()}>
+        <div
+          className={`mx-auto w-full max-w-4xl transition-transform duration-200 ${zoom > 1 ? "cursor-zoom-out" : "cursor-zoom-in"}`}
+          style={{ transform: `scale(${zoom})`, transformOrigin: "top center" }}
+          onClick={() => setZoom((z) => (z > 1 ? 1 : 2))}
+          title={zoom > 1 ? "Klik untuk kembali normal" : "Klik untuk zoom 2x"}
+        >
+          <GambarKonten src={src} judul={judul} kategori={kategori} tinggi="h-[62vh]" />
+        </div>
+        {keterangan && <p className="mx-auto mt-4 max-w-4xl text-center text-sm text-white/80">{keterangan}</p>}
+        <p className="mt-2 text-center text-xs text-white/50">Klik gambar untuk zoom · tombol +/− untuk atur besar · geser layar untuk melihat bagian lain saat ter-zoom</p>
+      </div>
     </div>
   );
 }
