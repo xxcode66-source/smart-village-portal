@@ -1,86 +1,184 @@
 "use client";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { NAMA_DESA } from "@/lib/format";
 
-export function Logo() {
+export function Logo({ gelap = false }: { gelap?: boolean }) {
   return (
     <span className="flex items-center gap-2.5">
-      <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-700 font-extrabold text-white">SV</span>
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-teal-600 to-emerald-800 font-extrabold text-white shadow-sm">SV</span>
       <span className="leading-tight">
-        <span className="block font-extrabold text-emerald-950">Smart Village</span>
-        <span className="block text-xs text-slate-500">{NAMA_DESA}</span>
+        <span className={`block font-extrabold ${gelap ? "text-white" : "text-emerald-950"}`}>Smart Village</span>
+        <span className={`block text-xs ${gelap ? "text-emerald-200" : "text-slate-500"}`}>{NAMA_DESA}</span>
       </span>
     </span>
   );
 }
 
+const NAV_PUBLIK = [
+  ["/#beranda", "Beranda"], ["/#visi-misi", "Visi Misi"], ["/#layanan", "Layanan"],
+  ["/#berita", "Berita"], ["/#galeri", "Galeri"], ["/#marketplace", "Marketplace"], ["/#agenda", "Agenda"],
+] as const;
+
 export function NavPublik() {
   return (
-    <header className="no-print sticky top-0 z-20 border-b border-slate-200 bg-white/90 backdrop-blur">
-      <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
+    <header className="no-print sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur">
+      <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3">
         <Link href="/"><Logo /></Link>
-        <nav className="flex items-center gap-2 text-sm font-semibold">
-          <Link className="btn-ghost hidden sm:inline-flex" href="/login-admin">Perangkat Desa</Link>
-          <Link className="btn" href="/login-warga">Portal Warga</Link>
+        <nav className="hidden items-center gap-1 text-sm font-semibold text-slate-600 lg:flex">
+          {NAV_PUBLIK.map(([href, label]) => (
+            <a key={href} href={href} className="rounded-lg px-2.5 py-1.5 transition hover:bg-teal-50 hover:text-teal-800">{label}</a>
+          ))}
+        </nav>
+        <nav className="flex shrink-0 items-center gap-2 text-sm font-semibold">
+          <Link className="btn-ghost hidden !px-3 !py-2 sm:inline-flex" href="/login-admin">Perangkat Desa</Link>
+          <Link className="btn !px-3.5 !py-2" href="/login-warga">Portal Warga</Link>
         </nav>
       </div>
+      <nav className="flex gap-1 overflow-x-auto px-3 pb-2 text-[13px] font-semibold text-slate-600 lg:hidden">
+        {NAV_PUBLIK.map(([href, label]) => (
+          <a key={href} href={href} className="whitespace-nowrap rounded-full bg-slate-100 px-3 py-1.5">{label}</a>
+        ))}
+        <Link href="/login-admin" className="whitespace-nowrap rounded-full bg-amber-100 px-3 py-1.5 text-amber-900">Perangkat Desa</Link>
+      </nav>
     </header>
   );
 }
 
-const MENU_ADMIN = [
-  ["/admin", "Dashboard"], ["/admin/penduduk", "Penduduk"], ["/admin/pbb", "PBB"],
-  ["/admin/surat", "Persuratan"], ["/admin/arsip", "E-Arsip"], ["/admin/jadwal", "Jadwal"], ["/admin/pengajuan", "Pengajuan Data"],
-] as const;
+const MENU_ADMIN: { grup: string; item: [string, string, string][] }[] = [
+  { grup: "Utama", item: [["/admin", "Dashboard", "▦"]] },
+  {
+    grup: "Data & Layanan",
+    item: [
+      ["/admin/penduduk", "Penduduk", "👥"], ["/admin/pbb", "PBB & Setoran RT", "🧾"],
+      ["/admin/surat", "Persuratan", "✉️"], ["/admin/pengajuan", "Pengajuan Data", "📝"],
+      ["/admin/laporan", "Laporan Warga", "📣"],
+    ],
+  },
+  {
+    grup: "Konten Publik",
+    item: [["/admin/konten", "Berita, Galeri & Toko", "📰"], ["/admin/jadwal", "Jadwal / Agenda", "🗓️"], ["/admin/arsip", "E-Arsip", "🗄️"]],
+  },
+];
 
 export function ShellAdmin({ judul, children }: { judul: string; children: React.ReactNode }) {
   const router = useRouter();
+  const pathname = usePathname();
   async function keluar() {
     await fetch("/api/auth/logout", { method: "POST" });
     router.push("/login-admin");
   }
+  const aktif = (href: string) => (href === "/admin" ? pathname === "/admin" : pathname.startsWith(href));
   return (
     <div className="min-h-screen lg:flex">
-      <aside className="no-print bg-emerald-950 text-emerald-50 lg:min-h-screen lg:w-64 lg:shrink-0">
-        <div className="flex items-center justify-between px-4 py-4 lg:block">
-          <Link href="/admin" className="[&_span]:!text-emerald-50"><Logo /></Link>
-          <button onClick={keluar} className="rounded-lg bg-emerald-900 px-3 py-1.5 text-xs font-semibold lg:mt-4">Keluar</button>
+      <aside className="no-print flex flex-col bg-gradient-to-b from-emerald-950 to-teal-950 text-emerald-50 lg:sticky lg:top-0 lg:h-screen lg:w-72 lg:shrink-0">
+        <div className="px-5 pt-5 pb-4">
+          <Link href="/admin"><Logo gelap /></Link>
+          <p className="mt-3 text-xs leading-relaxed text-emerald-200/80">Backend perangkat desa — data terfilter wilayah akses akun Anda.</p>
         </div>
-        <nav className="flex gap-1 overflow-x-auto px-3 pb-3 lg:flex-col lg:overflow-visible">
-          {MENU_ADMIN.map(([href, label]) => (
-            <Link key={href} href={href} className="whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium hover:bg-emerald-900">{label}</Link>
+        <nav className="flex gap-1 overflow-x-auto px-3 pb-3 lg:flex-1 lg:flex-col lg:overflow-y-auto lg:overflow-x-visible">
+          {MENU_ADMIN.map(({ grup, item }) => (
+            <div key={grup} className="flex gap-1 lg:block">
+              <p className="hidden px-3 pt-4 pb-1.5 text-[11px] font-bold tracking-widest text-emerald-300/70 uppercase lg:block">{grup}</p>
+              {item.map(([href, label, ikon]) => (
+                <Link
+                  key={href} href={href}
+                  className={`flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium whitespace-nowrap transition lg:mb-0.5 ${
+                    aktif(href) ? "bg-white text-emerald-950 shadow-sm" : "text-emerald-50 hover:bg-emerald-900/80"
+                  }`}
+                >
+                  <span aria-hidden>{ikon}</span>{label}
+                </Link>
+              ))}
+            </div>
           ))}
-          <Link href="/" className="whitespace-nowrap rounded-lg px-3 py-2 text-sm text-emerald-300 hover:bg-emerald-900">← Portal Publik</Link>
         </nav>
+        {/* Keluar + portal publik selalu di paling bawah sidebar */}
+        <div className="hidden border-t border-emerald-800/70 p-4 lg:block">
+          <Link href="/" className="mb-2 flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium text-emerald-200 transition hover:bg-emerald-900/80">
+            <span aria-hidden>🌐</span>Lihat Portal Publik
+          </Link>
+          <button onClick={keluar} className="flex w-full items-center gap-2.5 rounded-xl bg-red-500/15 px-3 py-2.5 text-sm font-semibold text-red-200 transition hover:bg-red-500/25">
+            <span aria-hidden>⏻</span>Keluar
+          </button>
+        </div>
+        <div className="flex gap-2 px-3 pb-3 lg:hidden">
+          <Link href="/" className="rounded-lg bg-emerald-900 px-3 py-1.5 text-xs font-semibold">🌐 Portal Publik</Link>
+          <button onClick={keluar} className="rounded-lg bg-red-500/20 px-3 py-1.5 text-xs font-semibold text-red-100">⏻ Keluar</button>
+        </div>
       </aside>
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6">
-        <h1 className="no-print mb-5 text-2xl font-extrabold text-emerald-950">{judul}</h1>
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6">
+        <h1 className="no-print mb-5 text-2xl font-extrabold tracking-tight text-emerald-950">{judul}</h1>
         {children}
       </main>
     </div>
   );
 }
 
-export function ShellWarga({ judul, children }: { judul: string; children: React.ReactNode }) {
+export const MENU_WARGA = [
+  ["beranda", "Beranda", "🏠"], ["pbb", "PBB", "🧾"], ["surat", "Surat", "✉️"],
+  ["toko", "Toko", "🛍️"], ["laporan", "Laporan", "📣"], ["akun", "Akun", "👤"],
+] as const;
+
+export function ShellWarga({
+  judul, children, tab, onTab,
+}: {
+  judul: string; children: React.ReactNode; tab?: string; onTab?: (t: string) => void;
+}) {
   const router = useRouter();
   async function keluar() {
     await fetch("/api/auth/logout", { method: "POST" });
     router.push("/login-warga");
   }
   return (
-    <div className="min-h-screen">
-      <header className="no-print sticky top-0 z-20 border-b border-slate-200 bg-white/90 backdrop-blur">
+    <div className="min-h-screen bg-gradient-to-b from-teal-50/70 via-slate-50 to-slate-50">
+      <header className="no-print sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur">
         <div className="mx-auto flex max-w-4xl items-center justify-between px-4 py-3">
           <Link href="/warga/dashboard"><Logo /></Link>
-          <button onClick={keluar} className="btn-ghost !py-1.5 text-xs">Keluar</button>
+          <div className="flex items-center gap-2">
+            <Link href="/" className="btn-ghost hidden !px-3 !py-1.5 text-xs sm:inline-flex">Portal Publik</Link>
+            <button onClick={keluar} className="btn-ghost !px-3 !py-1.5 text-xs">Keluar</button>
+          </div>
         </div>
+        {/* Desktop: menu atas */}
+        {onTab && (
+          <nav className="mx-auto hidden max-w-4xl gap-1 px-4 pb-3 md:flex">
+            {MENU_WARGA.map(([id, label, ikon]) => (
+              <button
+                key={id} onClick={() => onTab(id)}
+                className={`rounded-full px-4 py-2 text-sm font-semibold transition ${tab === id ? "bg-teal-700 text-white shadow-sm" : "bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-teal-50"}`}
+              >
+                <span aria-hidden className="mr-1.5">{ikon}</span>{label}
+              </button>
+            ))}
+          </nav>
+        )}
       </header>
-      <main className="mx-auto max-w-4xl px-4 py-6">
-        <h1 className="mb-5 text-2xl font-extrabold text-emerald-950">{judul}</h1>
+      <main className="mx-auto max-w-4xl px-4 py-5 pb-28 md:pb-10">
+        <h1 className="mb-4 text-[22px] font-extrabold tracking-tight text-emerald-950 sm:text-2xl">{judul}</h1>
         {children}
       </main>
+      {/* HP: menu bawah ala aplikasi Android */}
+      {onTab && (
+        <nav
+          className="no-print fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 backdrop-blur md:hidden"
+          style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
+          aria-label="Menu utama warga"
+        >
+          <div className="mx-auto grid max-w-md grid-cols-6">
+            {MENU_WARGA.map(([id, label, ikon]) => (
+              <button
+                key={id} onClick={() => onTab(id)}
+                className={`flex flex-col items-center gap-0.5 py-2 text-[11px] font-semibold transition active:scale-95 ${tab === id ? "text-teal-700" : "text-slate-400"}`}
+              >
+                <span aria-hidden className={`flex h-7 w-12 items-center justify-center rounded-full text-base ${tab === id ? "bg-teal-100" : ""}`}>{ikon}</span>
+                {label}
+              </button>
+            ))}
+          </div>
+        </nav>
+      )}
     </div>
   );
 }
@@ -100,8 +198,13 @@ export function StatusBadge({ status }: { status: string }) {
     DIAJUKAN_WARGA: "bg-sky-100 text-sky-800", DRAFT: "bg-slate-200 text-slate-700",
     PENDING: "bg-amber-100 text-amber-800", DISETUJUI: "bg-emerald-100 text-emerald-800", DITOLAK: "bg-red-100 text-red-700",
     AKTIF: "bg-emerald-100 text-emerald-800", PINDAH: "bg-amber-100 text-amber-800", MENINGGAL: "bg-slate-200 text-slate-700",
+    MENUNGGU_RT: "bg-sky-100 text-sky-800", MENUNGGU_DESA: "bg-amber-100 text-amber-800",
+    BARU: "bg-sky-100 text-sky-800",
   };
-  return <span className={`badge ${warna[status] ?? "bg-slate-100 text-slate-700"}`}>{status.replaceAll("_", " ")}</span>;
+  const label: Record<string, string> = {
+    MENUNGGU_RT: "MENUNGGU RT", MENUNGGU_DESA: "MENUNGGU DESA", DIAJUKAN_WARGA: "DIAJUKAN WARGA",
+  };
+  return <span className={`badge ${warna[status] ?? "bg-slate-100 text-slate-700"}`}>{label[status] ?? status.replaceAll("_", " ")}</span>;
 }
 
 export function Loading() {
@@ -110,6 +213,45 @@ export function Loading() {
 
 export function ErrorBox({ pesan }: { pesan: string }) {
   return <div className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">{pesan}</div>;
+}
+
+export function PesanSukses({ pesan }: { pesan: string }) {
+  if (!pesan) return null;
+  return <p className="mb-4 rounded-2xl border border-teal-200 bg-teal-50 p-3.5 text-sm text-teal-900">{pesan}</p>;
+}
+
+/** Kompres foto dari HP jadi data URL JPEG kecil (bukti PBB / produk / galeri). */
+export async function fotoKeDataUrl(file: File, maksSisi = 1000, kualitas = 0.72): Promise<string> {
+  const bitmap = await createImageBitmap(file);
+  const skala = Math.min(1, maksSisi / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(bitmap.width * skala);
+  canvas.height = Math.round(bitmap.height * skala);
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Browser tidak mendukung kompres foto.");
+  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL("image/jpeg", kualitas);
+}
+
+const GRADIEN = [
+  "from-teal-600 to-emerald-800", "from-amber-500 to-orange-700", "from-sky-600 to-blue-800",
+  "from-emerald-500 to-teal-700", "from-rose-500 to-red-700", "from-violet-600 to-purple-800",
+];
+
+/** Gambar konten; bila belum ada foto asli, tampil tile gradien berlabel (bukan foto palsu). */
+export function GambarKonten({ src, judul, kategori, tinggi = "h-40" }: { src?: string | null; judul: string; kategori?: string; tinggi?: string }) {
+  if (src) {
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img src={src} alt={judul} className={`${tinggi} w-full rounded-xl object-cover`} loading="lazy" />;
+  }
+  const idx = Math.abs([...judul].reduce((a, c) => a + c.charCodeAt(0), 0)) % GRADIEN.length;
+  return (
+    <div className={`${tinggi} flex w-full flex-col items-center justify-center gap-1 rounded-xl bg-gradient-to-br ${GRADIEN[idx]} p-4 text-center text-white`}>
+      <span className="text-2xl" aria-hidden>🏡</span>
+      <span className="text-sm font-bold">{kategori || "Desa Kasomalang Kulon"}</span>
+      <span className="text-[11px] text-white/80">Foto menyusul dari admin desa</span>
+    </div>
+  );
 }
 
 export async function api<T>(url: string, init?: RequestInit): Promise<T> {

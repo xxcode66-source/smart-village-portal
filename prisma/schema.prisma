@@ -285,3 +285,139 @@ model ActivityLog {
   @@index([createdAt])
   @@map("activity_logs")
 }
+
+// ===== v2 (19 Des 2026): portal publik lengkap, marketplace, setoran PBB, laporan warga =====
+
+enum StatusSetoranPbb {
+  MENUNGGU_RT
+  MENUNGGU_DESA
+  DISETUJUI
+  DITOLAK
+}
+
+enum StatusProduk {
+  PENDING
+  DISETUJUI
+  DITOLAK
+}
+
+enum StatusLaporan {
+  BARU
+  DIPROSES
+  SELESAI
+  DITOLAK
+}
+
+model ProfilDesa {
+  id             Int      @id @default(1)
+  visi           String   @db.Text
+  misi           String   @db.Text
+  sambutanKades  String?  @map("sambutan_kades") @db.Text
+  namaKades      String?  @map("nama_kades") @db.VarChar(120)
+  sejarah        String?  @db.Text
+  alamatKantor   String?  @map("alamat_kantor") @db.VarChar(255)
+  telepon        String?  @db.VarChar(30)
+  email          String?  @db.VarChar(120)
+  jamLayanan     String?  @map("jam_layanan") @db.VarChar(120)
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  @@map("profil_desa")
+}
+
+model BeritaDesa {
+  id          Int      @id @default(autoincrement())
+  judul       String   @db.VarChar(200)
+  ringkasan   String   @db.VarChar(400)
+  isi         String   @db.Text
+  kategori    String   @default("Umum") @db.VarChar(60)
+  gambarUrl   String?  @map("gambar_url") @db.Text
+  penulis     String   @default("Pemerintah Desa") @db.VarChar(120)
+  isPublik    Boolean  @default(true) @map("is_publik")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@index([isPublik, createdAt])
+  @@map("berita_desa")
+}
+
+model GaleriDesa {
+  id        Int      @id @default(autoincrement())
+  judul     String   @db.VarChar(200)
+  deskripsi String?  @db.VarChar(400)
+  kategori  String   @default("Kegiatan") @db.VarChar(60)
+  gambarUrl String?  @map("gambar_url") @db.Text
+  isPublik  Boolean  @default(true) @map("is_publik")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([isPublik, createdAt])
+  @@map("galeri_desa")
+}
+
+model ProdukUmkm {
+  id           Int          @id @default(autoincrement())
+  namaProduk   String       @map("nama_produk") @db.VarChar(160)
+  kategori     String       @default("Lainnya") @db.VarChar(60)
+  harga        Int
+  satuan       String       @default("pcs") @db.VarChar(30)
+  stok         Int?
+  deskripsi    String       @db.Text
+  gambarUrl    String?      @map("gambar_url") @db.Text
+  namaPenjual  String       @map("nama_penjual") @db.VarChar(120)
+  nikPenjual   String?      @map("nik_penjual") @db.VarChar(16)
+  dusun        String       @db.VarChar(80)
+  rw           String       @db.VarChar(10)
+  rt           String       @db.VarChar(10)
+  noWa         String       @map("no_wa") @db.VarChar(20)
+  status       StatusProduk @default(PENDING)
+  catatanAdmin String?      @map("catatan_admin") @db.VarChar(255)
+  createdAt    DateTime     @default(now()) @map("created_at")
+  updatedAt    DateTime     @updatedAt @map("updated_at")
+
+  @@index([status, createdAt])
+  @@map("produk_umkm")
+}
+
+// Bukti pembayaran PBB di lapangan: warga bayar ke RT, bukti foto + nama + NIK
+// masuk aplikasi, RT approve (bila warga yang upload), RT setor uang ke desa,
+// desa approve -> tagihan LUNAS / reject + alasan -> tetap belum bayar.
+model PbbSetoran {
+  id               Int              @id @default(autoincrement())
+  nop              String           @db.VarChar(30)
+  tahun            Int
+  nikPembayar      String           @map("nik_pembayar") @db.VarChar(16)
+  namaPembayar     String           @map("nama_pembayar") @db.VarChar(150)
+  nominal          Int
+  buktiGambar      String?          @map("bukti_gambar") @db.Text
+  keterangan       String?          @db.VarChar(255)
+  sumber           String           @db.VarChar(10)
+  status           StatusSetoranPbb @default(MENUNGGU_DESA)
+  diajukanOleh     String           @map("diajukan_oleh") @db.VarChar(120)
+  rtUserId         Int?             @map("rt_user_id")
+  verifikatorDesa  String?          @map("verifikator_desa") @db.VarChar(120)
+  catatanPenolakan String?          @map("catatan_penolakan") @db.VarChar(255)
+  createdAt        DateTime         @default(now()) @map("created_at")
+  updatedAt        DateTime         @updatedAt @map("updated_at")
+
+  @@index([status, createdAt])
+  @@index([nop, tahun])
+  @@index([nikPembayar])
+  @@map("pbb_setoran")
+}
+
+model LaporanWarga {
+  id          Int           @id @default(autoincrement())
+  nikPelapor  String        @map("nik_pelapor") @db.VarChar(16)
+  namaPelapor String        @map("nama_pelapor") @db.VarChar(150)
+  kategori    String        @default("Umum") @db.VarChar(60)
+  judul       String        @db.VarChar(200)
+  isi         String        @db.Text
+  lokasi      String?       @db.VarChar(200)
+  status      StatusLaporan @default(BARU)
+  tanggapan   String?       @db.Text
+  createdAt   DateTime      @default(now()) @map("created_at")
+  updatedAt   DateTime      @updatedAt @map("updated_at")
+
+  @@index([status, createdAt])
+  @@index([nikPelapor])
+  @@map("laporan_warga")
+}

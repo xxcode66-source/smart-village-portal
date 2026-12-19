@@ -126,7 +126,101 @@ async function main() {
     });
   }
 
-  console.log("Seed selesai: 12 penduduk dummy, 9 akun perangkat, 1 akun warga, bansos, 4 SPPT PBB (2019-2026), surat, jadwal, arsip.");
+  // ===== v2: profil desa, berita, galeri, marketplace, setoran PBB, laporan, dokumen contoh =====
+  // Semua isi di bawah CONTOH bebas — ganti lewat menu admin Konten Publik.
+  await prisma.profilDesa.upsert({
+    where: { id: 1 }, update: {},
+    create: {
+      id: 1,
+      visi: "Terwujudnya Desa Kasomalang Kulon yang mandiri, sejahtera, dan berdaya saing melalui pelayanan publik yang transparan dan berbasis digital. (Contoh — sesuaikan dengan visi resmi desa)",
+      misi: "1. Meningkatkan kualitas pelayanan administrasi desa yang cepat, mudah, dan transparan.\n2. Mendorong ekonomi warga melalui pemberdayaan UMKM dan marketplace desa.\n3. Meningkatkan pembangunan infrastruktur dan lingkungan yang bersih dan sehat.\n4. Memperkuat partisipasi warga dalam musyawarah dan pengawasan pembangunan.\n5. Melestarikan budaya gotong royong dan kearifan lokal. (Contoh — sesuaikan dengan misi resmi desa)",
+      sambutanKades: "Assalamu'alaikum warahmatullahi wabarakatuh. Selamat datang di portal resmi desa kami. Melalui portal ini, warga dapat mengurus surat, melihat data bantuan, membayar PBB lewat RT, sampai berjualan produk UMKM — semua lebih dekat dari genggaman. Kritik dan saran warga kami terima lewat menu Laporan. (Contoh sambutan — ganti dengan sambutan resmi)",
+      namaKades: "Kepala Desa (Contoh)",
+      sejarah: "Desa Kasomalang Kulon berada di Kecamatan Kasomalang, Kabupaten Subang, Jawa Barat, terdiri dari 3 dusun, 7 RW, dan 29 RT. (Contoh ringkasan — lengkapi dengan sejarah resmi desa)",
+      alamatKantor: "Kantor Desa Kasomalang Kulon, Kecamatan Kasomalang, Kabupaten Subang",
+      telepon: "08xx-xxxx-xxxx (contoh)",
+      email: "desa@contoh.id",
+      jamLayanan: "Senin–Jumat 08.00–15.00 WIB",
+    },
+  });
+
+  const beritaContoh = [
+    { judul: "Musyawarah Desa Bahas APBDes Tahun Berjalan", kategori: "Pemerintahan", ringkasan: "Perangkat desa, BPD, dan perwakilan RT/RW membahas prioritas pembangunan dan transparansi anggaran. (Berita contoh)", isi: "Musyawarah Desa (Musdes) digelar di Balai Desa dan dihadiri perangkat desa, BPD, ketua RT/RW, serta perwakilan warga dari 3 dusun.\n\nAgenda utama adalah pembahasan APBDes tahun berjalan: prioritas pembangunan jalan lingkungan, drainase, pemberdayaan UMKM, dan bantuan sosial.\n\nWarga dapat melihat ringkasan transparansi PBB dan agenda desa langsung di portal ini. (Isi berita contoh — ganti dengan berita asli lewat menu admin Konten Publik.)" },
+    { judul: "Marketplace Desa Resmi Dibuka untuk UMKM Warga", kategori: "Ekonomi", ringkasan: "Warga kini bisa memajang produk UMKM di portal desa. Daftar lewat akun warga, produk tampil setelah disetujui admin. (Berita contoh)", isi: "Pemerintah desa membuka Marketplace Desa sebagai etalase produk warga: hasil kebun, makanan olahan, kerajinan, dan jasa.\n\nCara berjualan: masuk Portal Warga, buka menu Toko, isi nama produk, harga, dan nomor WhatsApp. Produk tampil di portal publik setelah diverifikasi admin desa agar tidak ada produk fiktif.\n\nPembeli menghubungi penjual langsung lewat WhatsApp. (Berita contoh.)" },
+    { judul: "Pembayaran PBB Kini Bisa Lewat RT dengan Bukti Foto", kategori: "Pelayanan", ringkasan: "Warga membayar PBB ke RT di lapangan, bukti foto dikirim ke aplikasi, RT menyetor ke desa, desa memverifikasi. (Berita contoh)", isi: "Mulai sekarang pembayaran PBB tidak harus datang ke kantor desa. Warga membayar ke ketua RT setempat, lalu bukti pembayaran difoto dan dikirim ke aplikasi atas nama dan NIK pembayar.\n\nKetua RT kemudian menyetorkan uangnya ke desa. Setelah desa memverifikasi (approve), tagihan PBB warga otomatis tercatat LUNAS dan bisa dilihat di Portal Warga.\n\nBila ada selisih nominal, desa dapat menolak setoran dengan catatan alasan agar diperbaiki. (Berita contoh.)" },
+    { judul: "Kerja Bakti dan Posyandu Rutin Tiap Dusun", kategori: "Kegiatan", ringkasan: "Jadwal posyandu balita dan kerja bakti lingkungan diumumkan di menu Agenda portal desa. (Berita contoh)", isi: "Kegiatan rutin desa meliputi posyandu balita, posbindu, dan kerja bakti membersihkan saluran air di tiap dusun.\n\nJadwal lengkap dapat dilihat pada bagian Agenda Desa di halaman utama portal ini, lengkap dengan lokasi dan penanggung jawab. (Berita contoh.)" },
+  ];
+  for (const b of beritaContoh) {
+    const ada = await prisma.beritaDesa.findFirst({ where: { judul: b.judul } });
+    if (!ada) await prisma.beritaDesa.create({ data: b });
+  }
+
+  const galeriContoh = [
+    { judul: "Balai Desa Kasomalang Kulon", kategori: "Fasilitas", deskripsi: "Pusat pelayanan dan musyawarah warga. (Foto contoh — ganti foto asli lewat admin)" },
+    { judul: "Musyawarah Desa (Musdes)", kategori: "Pemerintahan", deskripsi: "Pembahasan APBDes bersama BPD dan RT/RW. (Contoh)" },
+    { judul: "Posyandu Balita Dusun 1", kategori: "Kesehatan", deskripsi: "Penimbangan dan imunisasi balita. (Contoh)" },
+    { judul: "Kerja Bakti Lingkungan", kategori: "Kegiatan", deskripsi: "Bersih-bersih saluran air antar-RT. (Contoh)" },
+    { judul: "Produk UMKM Warga", kategori: "Ekonomi", deskripsi: "Hasil kebun dan olahan warga di marketplace desa. (Contoh)" },
+    { judul: "Hamparan Sawah Desa", kategori: "Alam", deskripsi: "Lahan pertanian warga Kasomalang Kulon. (Contoh)" },
+  ];
+  for (const g of galeriContoh) {
+    const ada = await prisma.galeriDesa.findFirst({ where: { judul: g.judul } });
+    if (!ada) await prisma.galeriDesa.create({ data: g });
+  }
+
+  const produkContoh = [
+    { namaProduk: "Kopi Robusta Sangrai 250 gram (Contoh)", kategori: "Makanan & Minuman", harga: 35000, satuan: "pack", stok: 40, deskripsi: "Kopi robusta sangrai medium dari kebun warga. Contoh produk marketplace — ganti dengan produk asli.", namaPenjual: "Budi Santoso (Contoh)", nikPenjual: "3200000000000001", dusun: "Dusun 1", rw: "001", rt: "001", noWa: "081200000001", status: "DISETUJUI" as const },
+    { namaProduk: "Keripik Singkong Balado 200 gram (Contoh)", kategori: "Makanan & Minuman", harga: 15000, satuan: "pack", stok: 100, deskripsi: "Keripik singkong renyah bumbu balado, produksi rumahan. Contoh produk.", namaPenjual: "Rina Prasetyo (Contoh)", dusun: "Dusun 1", rw: "002", rt: "002", noWa: "081200000002", status: "DISETUJUI" as const },
+    { namaProduk: "Beras Premium Hasil Panen 5 kg (Contoh)", kategori: "Hasil Tani", harga: 68000, satuan: "karung", stok: 25, deskripsi: "Beras pulen hasil panen sawah desa, digiling segar. Contoh produk.", namaPenjual: "Joko Prasetyo (Contoh)", dusun: "Dusun 1", rw: "002", rt: "002", noWa: "081200000003", status: "DISETUJUI" as const },
+    { namaProduk: "Anyaman Bambu Serbaguna (Contoh)", kategori: "Kerajinan", harga: 45000, satuan: "pcs", stok: 15, deskripsi: "Anyaman bambu buatan pengrajin desa untuk wadah dan hiasan. Contoh produk.", namaPenjual: "Hj. Aminah (Contoh)", dusun: "Dusun 3", rw: "004", rt: "003", noWa: "081200000004", status: "DISETUJUI" as const },
+    { namaProduk: "Jasa Servis Motor Panggilan (Contoh)", kategori: "Jasa", harga: 50000, satuan: "kunjungan", stok: null, deskripsi: "Servis ringan motor panggilan se-desa, harga mulai. Contoh produk jasa.", namaPenjual: "Rudi Hartono (Contoh)", dusun: "Dusun 1", rw: "001", rt: "001", noWa: "081200000005", status: "DISETUJUI" as const },
+    { namaProduk: "Madu Hutan Murni 350 ml (Contoh)", kategori: "Makanan & Minuman", harga: 95000, satuan: "botol", stok: 12, deskripsi: "Madu hutan murni tanpa campuran. Contoh produk.", namaPenjual: "Fitri Rahmawati (Contoh)", dusun: "Dusun 2", rw: "006", rt: "001", noWa: "081200000006", status: "DISETUJUI" as const },
+  ];
+  for (const p of produkContoh) {
+    const ada = await prisma.produkUmkm.findFirst({ where: { namaProduk: p.namaProduk } });
+    if (!ada) await prisma.produkUmkm.create({ data: p });
+  }
+
+  // Contoh setoran PBB menunggu verifikasi desa: Joko (tunggakan 2025) bayar ke RT.
+  const setoranAda = await prisma.pbbSetoran.findFirst({ where: { nop: "320000000100200020", tahun: 2025 } });
+  if (!setoranAda) {
+    await prisma.pbbSetoran.create({
+      data: {
+        nop: "320000000100200020", tahun: 2025, nikPembayar: "3200000000000004", namaPembayar: "Joko Prasetyo",
+        nominal: 120000, keterangan: "Contoh: warga bayar tunai ke RT di lapangan, bukti foto menyusul dari RT.",
+        sumber: "RT", status: "MENUNGGU_DESA", diajukanOleh: "Ketua RT 2 RW 2 (Contoh)",
+      },
+    });
+  }
+
+  const laporanAda = await prisma.laporanWarga.findFirst({ where: { judul: "Lampu jalan mati di dekat pos ronda (Contoh)" } });
+  if (!laporanAda) {
+    await prisma.laporanWarga.create({
+      data: { nikPelapor: "3200000000000001", namaPelapor: "Budi Santoso", kategori: "Infrastruktur", judul: "Lampu jalan mati di dekat pos ronda (Contoh)", isi: "Lampu penerangan jalan di dekat pos ronda RT 001 sudah mati tiga malam. Mohon diperbaiki. (Laporan contoh)", lokasi: "Dusun 1 RT 001/RW 001", status: "BARU" },
+    });
+  }
+
+  // Dokumen contoh bebas isi (poin Bos: buatkan contoh dokumen, lihat hasilnya).
+  const suratContoh = [
+    { nomorSurat: "002/510/I/2026", kodeKlasifikasi: "510", jenisSurat: "Surat Keterangan Usaha", nikPemohon: "3200000000000005", perihal: "Keterangan usaha warung kelontong (CONTOH)", isiSuratJson: { keperluan: "Pengajuan kredit usaha rakyat (contoh)", catatan: "Dokumen contoh bebas isi" } },
+    { nomorSurat: "003/460/I/2026", kodeKlasifikasi: "460", jenisSurat: "SKTM", nikPemohon: "3200000000000004", perihal: "Keterangan tidak mampu (CONTOH)", isiSuratJson: { keperluan: "Keringanan biaya pendidikan anak (contoh)", catatan: "Dokumen contoh bebas isi" } },
+    { nomorSurat: "004/474/I/2026", kodeKlasifikasi: "474", jenisSurat: "Surat Keterangan Kelahiran", nikPemohon: "3200000000000003", perihal: "Keterangan kelahiran (CONTOH)", isiSuratJson: { keperluan: "Pembuatan akta kelahiran (contoh)", catatan: "Dokumen contoh bebas isi" } },
+  ];
+  for (const s of suratContoh) {
+    const ada = await prisma.suratKeluar.findFirst({ where: { nomorSurat: s.nomorSurat } });
+    if (!ada) await prisma.suratKeluar.create({ data: { ...s, statusPengajuan: "SELESAI", createdBy: admin?.id ?? null } });
+  }
+  const arsipContoh = [
+    { judulDokumen: "Contoh Berita Acara Musdes APBDes 2026", kategori: "BERITA_ACARA" as const, nomorDokumen: "BA/01/2026", tahun: 2026, fileUrl: "/dokumen-contoh", tags: "contoh,musdes" },
+    { judulDokumen: "Contoh LKPJ Kepala Desa 2025", kategori: "LKPJ" as const, nomorDokumen: "LKPJ/2025", tahun: 2025, fileUrl: "/dokumen-contoh", tags: "contoh,lkpj" },
+    { judulDokumen: "Contoh Perdes APBDes 2026 (ringkasan publik)", kategori: "PERDES" as const, nomorDokumen: "02/2026", tahun: 2026, fileUrl: "/dokumen-contoh", tags: "contoh,perdes,apbdes" },
+  ];
+  for (const a of arsipContoh) {
+    const ada = await prisma.arsipDokumen.findFirst({ where: { judulDokumen: a.judulDokumen } });
+    if (!ada) await prisma.arsipDokumen.create({ data: { ...a, uploadedBy: admin?.id ?? null } });
+  }
+
+  console.log("Seed selesai: 12 penduduk dummy, 9 akun perangkat, 1 akun warga, bansos, 4 SPPT PBB (2019-2026), surat, jadwal, arsip, profil/berita/galeri/marketplace/setoran/laporan contoh v2.");
 }
 
 main()

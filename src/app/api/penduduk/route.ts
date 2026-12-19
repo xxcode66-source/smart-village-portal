@@ -7,24 +7,44 @@ import { wilayahValid } from "@/lib/wilayah";
 export async function GET(req: Request) {
   const admin = await wajibAdmin();
   if (!admin) return NextResponse.json({ error: "Login perangkat desa dulu." }, { status: 401 });
-  const q = new URL(req.url).searchParams.get("q")?.trim() ?? "";
+  const sp = new URL(req.url).searchParams;
+  const q = sp.get("q")?.trim() ?? "";
   const wilayah = filterWilayah(admin);
-  const penduduk = await prisma.penduduk.findMany({
-    where: {
-      ...wilayah,
-      ...(q ? { OR: [{ nik: { contains: q } }, { namaLengkap: { contains: q } }, { noKk: { contains: q } }] } : {}),
-    },
-    orderBy: [{ dusun: "asc" }, { rw: "asc" }, { rt: "asc" }, { namaLengkap: "asc" }],
-    take: 200,
-  });
-  return NextResponse.json({ penduduk, wilayahSaya: wilayah, role: admin.role });
+  // Filter UI (dusun/RW/RT/JK/status/pekerjaan/pendidikan) — tetap diiris
+  // dengan wilayah akses akun, jadi RT tidak bisa mengintip RT lain lewat filter.
+  const filter: Record<string, string> = {};
+  for (const f of ["dusun", "rw", "rt", "jenisKelamin", "statusPenduduk", "pekerjaan", "pendidikan", "agama", "statusPerkawinan"]) {
+    const v = sp.get(f)?.trim();
+    if (v) filter[f] = v;
+  }
+  // Filter yang bertabrakan dengan wilayah akses (mis. RT Dusun 1 memfilter
+  // Dusun 2) menghasilkan kosong yang jelas, bukan diam-diam diabaikan.
+  const konflik = (["dusun", "rw", "rt"] as const).some(
+    (f) => filter[f] && wilayah[f] && filter[f] !== wilayah[f],
+  );
+  const where = {
+    ...filter,
+    ...wilayah,
+    ...(konflik ? { nik: "__tidak_ada__" } : {}),
+    ...(q ? { OR: [{ nik: { contains: q } }, { namaLengkap: { contains: q } }, { noKk: { contains: q } }] } : {}),
+  };
+  const [penduduk, total, perDusun] = await Promise.all([
+    prisma.penduduk.findMany({
+      where,
+      orderBy: [{ dusun: "asc" }, { rw: "asc" }, { rt: "asc" }, { namaLengkap: "asc" }],
+      take: 300,
+    }),
+    prisma.penduduk.count({ where }),
+    prisma.penduduk.groupBy({ by: ["dusun"], where: { ...wilayah, statusPenduduk: "AKTIF" }, _count: { _all: true } }),
+  ]);
+  return NextResponse.json({ penduduk, total, perDusun, wilayahSaya: wilayah, role: admin.role, namaSaya: admin.nama });
 }
 
-// Tambah penduduk baru (Super Admin/Kadus, dan harus di wilayahnya).
+// Tambah penduduk baru: Super Admin/Kadus/RW/RT, wajib di wilayah aksesnya sendiri.
 export async function POST(req: Request) {
   const admin = await wajibAdmin();
   if (!admin) return NextResponse.json({ error: "Login perangkat desa dulu." }, { status: 401 });
-  if (!["SUPER_ADMIN", "KADUS"].includes(admin.role)) return NextResponse.json({ error: "Tambah penduduk hanya Super Admin/Kadus." }, { status: 403 });
+  if (!["SUPER_ADMIN", "KADUS", "RW", "RT"].includes(admin.role)) return NextResponse.json({ error: "Tambah penduduk oleh Super Admin/Kadus/RW/RT wilayahnya. Kades akses monitoring." }, { status: 403 });
   const b = await req.json().catch(() => ({}));
   const wajib = ["nik", "noKk", "namaLengkap", "tempatLahir", "tanggalLahir", "jenisKelamin", "dusun", "rw", "rt", "alamatLengkap"];
   for (const f of wajib) if (!b[f]) return NextResponse.json({ error: `Field ${f} wajib diisi.` }, { status: 400 });

@@ -1,41 +1,198 @@
 "use client";
 import { useEffect, useState } from "react";
-import { ShellAdmin, Kartu, Loading, ErrorBox, api } from "@/components/ui";
-import { rupiah, tanggal, TAHUN_PBB, NAMA_DESA } from "@/lib/format";
+import { ShellAdmin, Kartu, Loading, ErrorBox, StatusBadge, PesanSukses, fotoKeDataUrl, api } from "@/components/ui";
+import { rupiah, tanggal, tanggalWaktu, TAHUN_PBB, NAMA_DESA } from "@/lib/format";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export default function PbbPage() {
   const [q, setQ] = useState("");
   const [data, setData] = useState<any>(null);
+  const [setoran, setSetoran] = useState<any>(null);
   const [error, setError] = useState("");
   const [pesan, setPesan] = useState("");
   const [tandaTerima, setTandaTerima] = useState<any>(null);
+  const [formSetor, setFormSetor] = useState<any>(null); // {sppt, tagihan, nik, nama, bukti, keterangan}
+  const [catatan, setCatatan] = useState<Record<number, string>>({});
+  const [filterStatus, setFilterStatus] = useState("SEMUA");
 
-  async function muat(query = "") {
-    try { setData(await api(`/api/pbb?q=${encodeURIComponent(query)}`)); setError(""); }
-    catch (e) { setError(e instanceof Error ? e.message : "Gagal memuat."); }
+  async function muat(query = q) {
+    try {
+      const [d, s] = await Promise.all([
+        api<any>(`/api/pbb?q=${encodeURIComponent(query)}`),
+        api<any>("/api/pbb/setoran"),
+      ]);
+      setData(d); setSetoran(s); setError("");
+    } catch (e) { setError(e instanceof Error ? e.message : "Gagal memuat."); }
   }
-  useEffect(() => { muat(); }, []);
+  useEffect(() => { muat(""); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
 
-  async function bayar(sppt: any, tagihan: any) {
+  const role = setoran?.role ?? "";
+  const pihakDesa = ["SUPER_ADMIN", "KADES", "KADUS"].includes(role);
+
+  async function kirimSetoran(e: React.FormEvent) {
+    e.preventDefault(); setPesan("");
+    try {
+      await api("/api/pbb/setoran", {
+        method: "POST",
+        body: JSON.stringify({
+          nop: formSetor.sppt.nop, tahun: formSetor.tagihan.tahun,
+          nikPembayar: formSetor.nik, namaPembayar: formSetor.nama,
+          buktiGambar: formSetor.bukti || null, keterangan: formSetor.keterangan,
+        }),
+      });
+      setPesan(`Setoran PBB ${formSetor.sppt.nop} tahun ${formSetor.tagihan.tahun} a.n. ${formSetor.nama} terkirim ke desa. Status: MENUNGGU DESA — bawa uangnya ke kantor desa, desa approve baru jadi LUNAS.`);
+      setFormSetor(null);
+      muat();
+    } catch (err) { setPesan(err instanceof Error ? err.message : "Gagal mengirim setoran."); }
+  }
+
+  async function aksiSetoran(s: any, aksi: string) {
+    setPesan("");
+    try {
+      await api("/api/pbb/setoran", { method: "PATCH", body: JSON.stringify({ id: s.id, aksi, catatan: catatan[s.id] ?? "" }) });
+      setPesan(
+        aksi === "approve-desa" ? `Setoran a.n. ${s.namaPembayar} DISETUJUI desa — tagihan NOP ${s.nop} tahun ${s.tahun} sekarang LUNAS.`
+        : aksi === "reject-desa" ? `Setoran a.n. ${s.namaPembayar} DITOLAK desa. Tagihan tetap belum bayar, RT perlu memperbaiki lalu kirim ulang.`
+        : aksi === "approve-rt" ? `Bukti warga a.n. ${s.namaPembayar} disetujui RT — lanjut menunggu setoran ke desa.`
+        : `Bukti warga a.n. ${s.namaPembayar} ditolak RT.`);
+      if (aksi === "approve-desa") setTandaTerima({ sppt: { nop: s.nop, namaWpSppt: s.namaWpSppt ?? s.namaPembayar }, tagihan: { tahun: s.tahun, nominalPajak: s.nominal } });
+      muat();
+    } catch (err) { setPesan(err instanceof Error ? err.message : "Gagal memproses setoran."); }
+  }
+
+  async function bayarLangsung(sppt: any, tagihan: any) {
+    if (!confirm(`Catat pelunasan langsung NOP ${sppt.nop} tahun ${tagihan.tahun} (${rupiah(tagihan.nominalPajak)})? Untuk pembayaran lewat RT di lapangan, pakai tombol "Kirim Bukti ke Desa" agar ada verifikasi.`)) return;
     setPesan("");
     try {
       await api("/api/pbb/bayar", { method: "POST", body: JSON.stringify({ nop: sppt.nop, tahun: tagihan.tahun }) });
       setPesan(`Pelunasan NOP ${sppt.nop} tahun ${tagihan.tahun} tercatat.`);
       setTandaTerima({ sppt, tagihan });
-      muat(q);
+      muat();
     } catch (e) { setPesan(e instanceof Error ? e.message : "Gagal mencatat."); }
   }
 
+  const daftarSetoran = (setoran?.setoran ?? []).filter((s: any) => filterStatus === "SEMUA" || s.status === filterStatus);
+  const menunggu = (setoran?.setoran ?? []).filter((s: any) => s.status.startsWith("MENUNGGU")).length;
+
   return (
-    <ShellAdmin judul="PBB — Multi-SPPT & Tracking Lintas Tahun">
-      <form onSubmit={(e) => { e.preventDefault(); muat(q); }} className="no-print mb-4 flex gap-2">
-        <input className="input" placeholder="Cari NIK pemilik / nama pemilik / nama WP di SPPT / NOP…" value={q} onChange={(e) => setQ(e.target.value)} />
-        <button className="btn shrink-0">Cari</button>
-      </form>
-      {pesan && <p className="no-print mb-4 rounded-xl bg-teal-50 p-3 text-sm text-teal-900">{pesan}</p>}
+    <ShellAdmin judul="PBB — Tagihan, Setoran RT & Verifikasi Desa">
+      <div className="no-print mb-4 rounded-2xl border border-teal-200 bg-teal-50/70 p-4 text-sm text-teal-950">
+        <strong>Alur lapangan:</strong> warga bayar ke RT → RT kirim bukti foto + nama + NIK lewat tombol
+        <strong> “Kirim Bukti ke Desa”</strong> di tagihan yang belum bayar → RT datang ke desa membawa uangnya →
+        <strong> desa approve = LUNAS</strong>, reject pakai alasan = tetap belum bayar.
+        Kalau warga upload bukti sendiri dari Portal Warga, RT approve dulu baru masuk antrean desa.
+      </div>
+      <PesanSukses pesan={pesan} />
       {error && <ErrorBox pesan={error} />}
-      {!data && !error && <Loading />}
+
+      {/* ANTREAN SETORAN */}
+      <section className="no-print mb-8">
+        <h2 className="mb-3 text-lg font-extrabold text-emerald-950">
+          📥 Antrean Setoran PBB {menunggu > 0 && <span className="badge bg-amber-100 text-amber-800">{menunggu} menunggu</span>}
+        </h2>
+        <div className="mb-3 flex flex-wrap gap-2">
+          {["SEMUA", "MENUNGGU_RT", "MENUNGGU_DESA", "DISETUJUI", "DITOLAK"].map((f) => (
+            <button key={f} onClick={() => setFilterStatus(f)}
+              className={`rounded-full px-3.5 py-1.5 text-sm font-semibold transition ${filterStatus === f ? "bg-teal-700 text-white" : "bg-white text-slate-600 ring-1 ring-slate-200"}`}>
+              {f === "SEMUA" ? "Semua" : f.replaceAll("_", " ")}
+            </button>
+          ))}
+        </div>
+        {!setoran && !error && <Loading />}
+        {setoran && daftarSetoran.length === 0 && <Kartu><p className="text-sm text-slate-500">Tidak ada setoran pada filter ini.</p></Kartu>}
+        <div className="space-y-3">
+          {daftarSetoran.map((s: any) => (
+            <Kartu key={s.id}>
+              <div className="flex flex-wrap gap-4">
+                {s.buktiGambar ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={s.buktiGambar} alt={`Bukti bayar ${s.namaPembayar}`} className="h-28 w-28 shrink-0 rounded-xl border border-slate-200 object-cover" />
+                ) : (
+                  <div className="flex h-28 w-28 shrink-0 flex-col items-center justify-center rounded-xl bg-slate-100 text-center text-xs text-slate-400">
+                    <span className="text-2xl" aria-hidden>🧾</span>Tanpa foto bukti
+                  </div>
+                )}
+                <div className="min-w-60 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="font-extrabold text-emerald-950">{s.namaPembayar}</h3>
+                    <StatusBadge status={s.status} />
+                    <span className="badge bg-slate-100 text-slate-600">{s.sumber === "RT" ? "Dikirim RT" : "Dikirim warga"}</span>
+                  </div>
+                  <p className="mt-1 text-sm text-slate-600">
+                    NIK <span className="font-mono">{s.nikPembayar}</span> · NOP <span className="font-mono">{s.nop}</span> · Tahun {s.tahun} · <strong>{rupiah(s.nominal)}</strong>
+                  </p>
+                  <p className="text-xs text-slate-400">
+                    {s.namaWpSppt ? `WP di SPPT: ${s.namaWpSppt} · ` : ""}{s.wilayahSppt ? `${s.wilayahSppt.dusun} RT ${s.wilayahSppt.rt}/RW ${s.wilayahSppt.rw} · ` : ""}
+                    Diajukan {s.diajukanOleh} · {tanggalWaktu(s.createdAt)}
+                  </p>
+                  {s.keterangan && <p className="mt-1 text-sm text-slate-500">“{s.keterangan}”</p>}
+                  {s.status === "DITOLAK" && s.catatanPenolakan && <p className="mt-1 rounded-lg bg-red-50 p-2 text-sm text-red-700">Alasan ditolak: {s.catatanPenolakan}</p>}
+                  {s.status === "DISETUJUI" && <p className="mt-1 text-sm font-semibold text-emerald-700">✅ Diverifikasi {s.verifikatorDesa} — tagihan LUNAS.</p>}
+
+                  {s.status === "MENUNGGU_RT" && (
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      <button className="btn !px-3.5 !py-2 text-xs" onClick={() => aksiSetoran(s, "approve-rt")}>✅ RT: Uang Sudah Saya Terima, Setujui</button>
+                      <button className="btn-merah !px-3.5 !py-2 text-xs" onClick={() => aksiSetoran(s, "reject-rt")}>Tolak (uang/bukti tidak cocok)</button>
+                    </div>
+                  )}
+                  {s.status === "MENUNGGU_DESA" && (
+                    pihakDesa ? (
+                      <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+                        <input className="input flex-1 !py-2" placeholder="Alasan bila ditolak (wajib untuk reject)…"
+                          value={catatan[s.id] ?? ""} onChange={(e) => setCatatan({ ...catatan, [s.id]: e.target.value })} />
+                        <div className="flex shrink-0 gap-2">
+                          <button className="btn !px-3.5 !py-2 text-xs" onClick={() => aksiSetoran(s, "approve-desa")}>✅ Desa: Uang Diterima, Approve → LUNAS</button>
+                          <button className="btn-merah !px-3.5 !py-2 text-xs" onClick={() => aksiSetoran(s, "reject-desa")}>Reject</button>
+                        </div>
+                      </div>
+                    ) : (
+                      <p className="mt-2 text-sm font-semibold text-amber-700">⏳ Menunggu RT menyetor uang ke desa &amp; verifikasi pihak desa.</p>
+                    )
+                  )}
+                </div>
+              </div>
+            </Kartu>
+          ))}
+        </div>
+      </section>
+
+      {/* FORM KIRIM BUKTI */}
+      {formSetor && (
+        <form onSubmit={kirimSetoran} className="card no-print mb-8 border-2 !border-teal-600">
+          <h2 className="font-extrabold text-emerald-950">Kirim Bukti Pembayaran ke Desa</h2>
+          <p className="mt-1 text-sm text-slate-500">
+            NOP {formSetor.sppt.nop} · Tahun {formSetor.tagihan.tahun} · {rupiah(formSetor.tagihan.nominalPajak)} · WP di SPPT: {formSetor.sppt.namaWpSppt}
+          </p>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            <div><label className="label">Nama Pembayar (yang bayar di lapangan)</label>
+              <input className="input" required value={formSetor.nama} onChange={(e) => setFormSetor({ ...formSetor, nama: e.target.value })} /></div>
+            <div><label className="label">NIK Pembayar (16 digit)</label>
+              <input className="input" required inputMode="numeric" maxLength={16} value={formSetor.nik}
+                onChange={(e) => setFormSetor({ ...formSetor, nik: e.target.value.replace(/\D/g, "") })} /></div>
+            <div><label className="label">Keterangan (opsional)</label>
+              <input className="input" placeholder="mis. bayar tunai di rumah warga" value={formSetor.keterangan}
+                onChange={(e) => setFormSetor({ ...formSetor, keterangan: e.target.value })} /></div>
+            <div>
+              <label className="label">Foto Bukti Pembayaran</label>
+              <label className="btn-ghost w-full cursor-pointer">📷 {formSetor.bukti ? "Ganti Foto Bukti" : "Ambil / Pilih Foto Bukti"}
+                <input type="file" accept="image/*" capture="environment" className="hidden"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0]; e.target.value = "";
+                    if (file) { try { setFormSetor((f: any) => ({ ...f, bukti: "" })); const url = await fotoKeDataUrl(file); setFormSetor((f: any) => ({ ...f, bukti: url })); } catch { setPesan("Foto gagal diproses."); } }
+                  }} />
+              </label>
+            </div>
+          </div>
+          {formSetor.bukti && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={formSetor.bukti} alt="Pratinjau bukti" className="mt-3 h-44 rounded-xl border border-slate-200 object-cover" />
+          )}
+          <div className="mt-4 flex gap-2">
+            <button className="btn">Kirim ke Desa (Menunggu Verifikasi)</button>
+            <button type="button" className="btn-ghost" onClick={() => setFormSetor(null)}>Batal</button>
+          </div>
+        </form>
+      )}
 
       {tandaTerima && (
         <div className="card print-area mb-6 border-2 !border-teal-700">
@@ -55,20 +212,28 @@ export default function PbbPage() {
         </div>
       )}
 
+      {/* DAFTAR SPPT */}
+      <h2 className="no-print mb-3 text-lg font-extrabold text-emerald-950">Daftar SPPT &amp; Tagihan per Tahun</h2>
+      <form onSubmit={(e) => { e.preventDefault(); muat(q); }} className="no-print mb-4 flex gap-2">
+        <input className="input" placeholder="🔍 Cari NIK pemilik / nama pemilik / nama WP di SPPT / NOP…" value={q} onChange={(e) => setQ(e.target.value)} />
+        <button className="btn shrink-0">Cari</button>
+      </form>
+      {!data && !error && <Loading />}
       <div className="no-print space-y-4">
         {data?.sppt.map((s: any) => {
           const tunggakan = s.tagihan.filter((t: any) => t.statusBayar === "BELUM_BAYAR");
+          const pemilik = s.kepemilikan[0]?.penduduk;
           return (
             <Kartu key={s.nop}>
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
-                  <h3 className="font-bold">NOP {s.nop}</h3>
+                  <h3 className="font-extrabold text-emerald-950">NOP {s.nop}</h3>
                   <p className="text-sm text-slate-500">WP di SPPT: <strong>{s.namaWpSppt}</strong> · Pemilik aktual: {s.kepemilikan.map((k: any) => `${k.penduduk.namaLengkap} (${k.penduduk.nik})`).join(", ") || "belum tertaut"}</p>
                   <p className="text-sm text-slate-500">{s.alamatObjek} · {s.dusun} RT {s.rt}/RW {s.rw} · Bumi {s.luasBumi} m², Bangunan {s.luasBangunan} m²</p>
                 </div>
                 {tunggakan.length > 0
-                  ? <span className="badge bg-red-100 text-red-700">Tunggakan {rupiah(tunggakan.reduce((a: number, t: any) => a + t.nominalPajak, 0))}</span>
-                  : <span className="badge bg-emerald-100 text-emerald-800">Lunas semua tahun</span>}
+                  ? <span className="badge bg-red-100 text-red-700">Tunggakan {rupiah(tunggakan.reduce((a: number, t: any) => a + t.nominalPajak, 0))} ({tunggakan.length} tahun)</span>
+                  : <span className="badge bg-emerald-100 text-emerald-800">✅ Lunas semua tahun</span>}
               </div>
               <div className="mt-3 overflow-x-auto">
                 <table className="w-full text-center text-xs">
@@ -76,13 +241,20 @@ export default function PbbPage() {
                   <tbody><tr>{TAHUN_PBB.map((t) => {
                     const tag = s.tagihan.find((x: any) => x.tahun === t);
                     if (!tag) return <td key={t} className="border-b p-1.5 text-slate-400">-</td>;
-                    return <td key={t} className={`border-b p-1.5 ${tag.statusBayar === "LUNAS" ? "font-semibold text-emerald-700" : "bg-red-50"}`}>
-                      {tag.statusBayar === "LUNAS" ? "Lunas" : <button onClick={() => bayar(s, tag)} className="font-semibold text-red-600 underline" title="Catat pelunasan">{rupiah(tag.nominalPajak)}</button>}
-                    </td>;
+                    if (tag.statusBayar === "LUNAS") return <td key={t} className="border-b p-1.5 font-semibold text-emerald-700">Lunas</td>;
+                    return (
+                      <td key={t} className="border-b bg-red-50 p-1.5">
+                        <span className="block font-semibold text-red-600">{rupiah(tag.nominalPajak)}</span>
+                        <button className="mt-1 rounded-md bg-teal-700 px-2 py-1 font-semibold text-white transition hover:bg-teal-800"
+                          onClick={() => setFormSetor({ sppt: s, tagihan: tag, nik: pemilik?.nik ?? "", nama: pemilik?.namaLengkap ?? s.namaWpSppt, bukti: "", keterangan: "" })}>
+                          📷 Kirim Bukti ke Desa
+                        </button>
+                        <button className="mt-1 block w-full text-[11px] text-slate-400 underline" onClick={() => bayarLangsung(s, tag)}>catat lunas langsung</button>
+                      </td>
+                    );
                   })}</tr></tbody>
                 </table>
               </div>
-              <p className="mt-2 text-xs text-slate-400">Klik nominal merah untuk mencatat pelunasan tahun tersebut.</p>
             </Kartu>
           );
         })}

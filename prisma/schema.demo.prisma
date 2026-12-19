@@ -225,3 +225,119 @@ model ActivityLog {
   @@index([createdAt])
   @@map("activity_logs")
 }
+
+// ===== v2 (19 Des 2026): portal publik lengkap, marketplace, setoran PBB, laporan warga =====
+
+model ProfilDesa {
+  id             Int      @id @default(1)
+  visi           String
+  misi           String
+  sambutanKades  String?  @map("sambutan_kades")
+  namaKades      String?  @map("nama_kades")
+  sejarah        String?
+  alamatKantor   String?  @map("alamat_kantor")
+  telepon        String?
+  email          String?
+  jamLayanan     String?  @map("jam_layanan")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  @@map("profil_desa")
+}
+
+model BeritaDesa {
+  id          Int      @id @default(autoincrement())
+  judul       String
+  ringkasan   String
+  isi         String
+  kategori    String   @default("Umum")
+  gambarUrl   String?  @map("gambar_url")
+  penulis     String   @default("Pemerintah Desa")
+  isPublik    Boolean  @default(true) @map("is_publik")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@index([isPublik, createdAt])
+  @@map("berita_desa")
+}
+
+model GaleriDesa {
+  id        Int      @id @default(autoincrement())
+  judul     String
+  deskripsi String?
+  kategori  String   @default("Kegiatan")
+  gambarUrl String?  @map("gambar_url")
+  isPublik  Boolean  @default(true) @map("is_publik")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([isPublik, createdAt])
+  @@map("galeri_desa")
+}
+
+model ProdukUmkm {
+  id           Int          @id @default(autoincrement())
+  namaProduk   String       @map("nama_produk")
+  kategori     String       @default("Lainnya")
+  harga        Int
+  satuan       String       @default("pcs")
+  stok         Int?
+  deskripsi    String
+  gambarUrl    String?      @map("gambar_url")
+  namaPenjual  String       @map("nama_penjual")
+  nikPenjual   String?      @map("nik_penjual")
+  dusun        String
+  rw           String
+  rt           String
+  noWa         String       @map("no_wa")
+  status       String @default("PENDING")
+  catatanAdmin String?      @map("catatan_admin")
+  createdAt    DateTime     @default(now()) @map("created_at")
+  updatedAt    DateTime     @updatedAt @map("updated_at")
+
+  @@index([status, createdAt])
+  @@map("produk_umkm")
+}
+
+// Bukti pembayaran PBB di lapangan: warga bayar ke RT, bukti foto + nama + NIK
+// masuk aplikasi, RT approve (bila warga yang upload), RT setor uang ke desa,
+// desa approve -> tagihan LUNAS / reject + alasan -> tetap belum bayar.
+model PbbSetoran {
+  id               Int              @id @default(autoincrement())
+  nop              String
+  tahun            Int
+  nikPembayar      String           @map("nik_pembayar")
+  namaPembayar     String           @map("nama_pembayar")
+  nominal          Int
+  buktiGambar      String?          @map("bukti_gambar")
+  keterangan       String?
+  sumber           String
+  status           String @default("MENUNGGU_DESA")
+  diajukanOleh     String           @map("diajukan_oleh")
+  rtUserId         Int?             @map("rt_user_id")
+  verifikatorDesa  String?          @map("verifikator_desa")
+  catatanPenolakan String?          @map("catatan_penolakan")
+  createdAt        DateTime         @default(now()) @map("created_at")
+  updatedAt        DateTime         @updatedAt @map("updated_at")
+
+  @@index([status, createdAt])
+  @@index([nop, tahun])
+  @@index([nikPembayar])
+  @@map("pbb_setoran")
+}
+
+model LaporanWarga {
+  id          Int           @id @default(autoincrement())
+  nikPelapor  String        @map("nik_pelapor")
+  namaPelapor String        @map("nama_pelapor")
+  kategori    String        @default("Umum")
+  judul       String
+  isi         String
+  lokasi      String?
+  status      String @default("BARU")
+  tanggapan   String?
+  createdAt   DateTime      @default(now()) @map("created_at")
+  updatedAt   DateTime      @updatedAt @map("updated_at")
+
+  @@index([status, createdAt])
+  @@index([nikPelapor])
+  @@map("laporan_warga")
+}

@@ -118,3 +118,18 @@ src/app/api/           # auth 2 gerbang, publik, penduduk, pbb, surat,
                        # arsip, jadwal, pengajuan, warga, admin
 src/app/               # portal publik, login, dashboard warga & admin
 ```
+
+## v2 — Perbaikan 19 Des 2026 (10 poin)
+
+1. **Portal publik lengkap**: dashboard landing (statistik + realisasi PBB), visi & misi + sambutan kades + sejarah, layanan, **berita** (halaman detail `/berita/[id]`), **galeri**, **marketplace desa** (filter kategori + cari + tombol WhatsApp penjual), agenda, transparansi PBB, cek NIK tersensor, footer kontak. Isi awal berupa contoh bertanda "(Contoh)" — ganti lewat admin **Konten Publik**.
+2. **Backend admin lebih lengkap**: dashboard antrean kerja (setoran PBB, surat, produk pending, laporan, pengajuan), penduduk per dusun, agenda terdekat, audit log; menu baru **Berita, Galeri & Toko** (CRUD + moderasi produk + edit visi misi) dan **Laporan Warga** (tanggapi + status).
+3. **Penduduk**: filter dusun/RW/RT/jenis kelamin/status/pekerjaan (tetap diiris wilayah akses), kartu di HP, form tambah lengkap dengan dropdown wilayah berjenjang. **RT/RW/Kadus bisa menambah penduduk di wilayahnya sendiri**; di luar wilayah ditolak server.
+4. **PBB setoran lapangan dua tahap**: warga bayar ke RT → bukti foto + nama + NIK masuk aplikasi (RT upload langsung `MENUNGGU_DESA`; warga upload sendiri `MENUNGGU_RT` lalu RT approve/reject) → RT setor uang ke desa → **desa approve = tagihan LUNAS / reject + alasan = tetap belum bayar**. Foto bukti terkompres di browser (maks ±650 KB) dan disimpan di database agar mode demo online tetap jalan.
+5. **Persuratan**: menunggu file Excel/Word dari desa sebagai dasar format resmi; struktur jenis surat + nomor otomatis yang ada tetap jalan.
+6. **Contoh dokumen**: halaman `/dokumen-contoh` — SK domisili, SKU, SKTM, keterangan kelahiran, berita acara Musdes, tanda terima PBB; isi fiktif, siap cetak/simpan PDF. Seed juga menambah surat & arsip contoh.
+7. **Sidebar rapi**: menu berkelompok (Utama / Data & Layanan / Konten Publik), menu aktif jelas, **Keluar + Portal Publik di paling bawah**.
+8. **UI/UX**: transisi halus, kartu, badge status baru (MENUNGGU RT/DESA), skeleton, tombol aktif, scroll halus ke section.
+9. **Warga di HP**: menu utama **di bawah layar ala aplikasi Android** (Beranda, PBB, Surat, Toko, Laporan, Akun); desktop menu atas. PBB per tahun jadi grid sentuh besar.
+10. **Fitur warga bertambah**: beranda ringkasan, upload bukti PBB + status setoran, **jual produk UMKM** (pending → approve admin), **laporan/pengaduan + tanggapan desa**, berita & agenda di beranda, profil/KK/bansos lebih lengkap.
+
+Akun demo tetap: perangkat `admin/admin123`, RT `rt1-1/rt12345`, warga NIK `3200000000000001`/`warga123` (data contoh).
