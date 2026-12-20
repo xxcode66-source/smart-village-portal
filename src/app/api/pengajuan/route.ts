@@ -29,6 +29,11 @@ export async function POST(req: Request) {
   if (!/^\d{16}$/.test(nik) || !Object.keys(perubahan).length || !b.alasan) {
     return NextResponse.json({ error: "NIK, minimal satu field perubahan, dan alasan wajib diisi." }, { status: 400 });
   }
+  if (sesi.tipe === "admin") {
+    const penduduk = await prisma.penduduk.findUnique({ where: { nik } });
+    if (!penduduk) return NextResponse.json({ error: "NIK tidak ada di data penduduk." }, { status: 400 });
+    if (!dalamWilayah(sesi, penduduk)) return NextResponse.json({ error: "Penduduk di luar wilayah akses Anda." }, { status: 403 });
+  }
   const pengajuan = await prisma.pengajuanPerubahanData.create({
     data: { nik, dataPerubahanJson: perubahan, alasan: String(b.alasan), diajukanOleh: sesi.nama },
   });

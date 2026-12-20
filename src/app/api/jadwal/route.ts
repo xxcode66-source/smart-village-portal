@@ -8,6 +8,7 @@ const KATEGORI = ["RAPAT_DESA", "MUSYAWARAH", "POSYANDU", "KEGIATAN_WARGA", "TEN
 export async function GET() {
   const admin = await wajibAdmin();
   if (!admin) return NextResponse.json({ error: "Login perangkat desa dulu." }, { status: 401 });
+  if (admin.role === "RT") return NextResponse.json({ error: "Backend RT tidak mengelola jadwal/agenda desa." }, { status: 403 });
   const jadwal = await prisma.jadwalDesa.findMany({ orderBy: { tanggalMulai: "asc" }, take: 100 });
   return NextResponse.json({ jadwal });
 }
@@ -15,6 +16,7 @@ export async function GET() {
 export async function POST(req: Request) {
   const admin = await wajibAdmin();
   if (!admin) return NextResponse.json({ error: "Login perangkat desa dulu." }, { status: 401 });
+  if (admin.role === "RT") return NextResponse.json({ error: "Backend RT tidak mengelola jadwal/agenda desa." }, { status: 403 });
   const b = await req.json().catch(() => ({}));
   if (!b.judulKegiatan || !KATEGORI.includes(String(b.kategori)) || !b.tanggalMulai || !b.lokasi || !b.penanggungJawab) {
     return NextResponse.json({ error: "Judul, kategori, tanggal, lokasi, penanggung jawab wajib diisi." }, { status: 400 });

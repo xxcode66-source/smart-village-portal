@@ -98,9 +98,38 @@ const MENU_ADMIN: { grup: string; item: [string, string, string][] }[] = [
   },
 ];
 
+// Backend RT berbeda dari admin desa: hanya penduduk RT-nya, riwayat surat
+// warganya, PBB masyarakatnya, pengajuan & laporan masyarakatnya.
+// Tanpa E-Arsip, marketplace/konten, jadwal, dan galeri.
+const MENU_RT: { grup: string; item: [string, string, string][] }[] = [
+  { grup: "Utama", item: [["/admin", "Dashboard RT", "▦"]] },
+  {
+    grup: "Masyarakat Saya",
+    item: [
+      ["/admin/penduduk", "Penduduk Saya", "👥"],
+      ["/admin/pbb", "PBB Masyarakat", "🧾"],
+      ["/admin/surat", "Riwayat Surat Warga", "✉️"],
+      ["/admin/pengajuan", "Pengajuan Warga", "📝"],
+      ["/admin/laporan", "Laporan Warga", "📣"],
+    ],
+  },
+];
+const HALAMAN_TERLARANG_RT = ["/admin/konten", "/admin/jadwal", "/admin/arsip"];
+
 export function ShellAdmin({ judul, children }: { judul: string; children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
+  const [role, setRole] = useState<string | null>(null);
+  useEffect(() => {
+    fetch("/api/auth/me").then((r) => r.json())
+      .then((d) => setRole(d?.sesi?.tipe === "admin" ? d.sesi.role : ""))
+      .catch(() => setRole(""));
+  }, []);
+  const rt = role === "RT";
+  useEffect(() => {
+    if (rt && HALAMAN_TERLARANG_RT.some((h) => pathname.startsWith(h))) router.replace("/admin");
+  }, [rt, pathname, router]);
+  const menu = role === null ? MENU_ADMIN.slice(0, 1) : rt ? MENU_RT : MENU_ADMIN;
   async function keluar() {
     await fetch("/api/auth/logout", { method: "POST" });
     router.push("/login-admin");
@@ -111,10 +140,10 @@ export function ShellAdmin({ judul, children }: { judul: string; children: React
       <aside className="no-print flex flex-col bg-gradient-to-b from-emerald-950 to-teal-950 text-emerald-50 lg:sticky lg:top-0 lg:h-screen lg:w-72 lg:shrink-0">
         <div className="px-5 pt-5 pb-4">
           <Link href="/admin"><Logo gelap /></Link>
-          <p className="mt-3 text-xs leading-relaxed text-emerald-200/80">Backend perangkat desa — data terfilter wilayah akses akun Anda.</p>
+          <p className="mt-3 text-xs leading-relaxed text-emerald-200/80">{rt ? "Backend RT — hanya masyarakat RT Anda: penduduk, riwayat surat, PBB, pengajuan & laporan." : "Backend perangkat desa — data terfilter wilayah akses akun Anda."}</p>
         </div>
         <nav className="flex gap-1 overflow-x-auto px-3 pb-3 lg:flex-1 lg:flex-col lg:overflow-y-auto lg:overflow-x-visible">
-          {MENU_ADMIN.map(({ grup, item }) => (
+          {menu.map(({ grup, item }) => (
             <div key={grup} className="flex gap-1 lg:block">
               <p className="hidden px-3 pt-4 pb-1.5 text-[11px] font-bold tracking-widest text-emerald-300/70 uppercase lg:block">{grup}</p>
               {item.map(([href, label, ikon]) => (

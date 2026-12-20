@@ -76,11 +76,19 @@ export default function SuratPage() {
     } catch (err) { setPesan(err instanceof Error ? err.message : "Gagal memproses."); }
   }
 
+  const rt = data?.role === "RT";
   return (
-    <ShellAdmin judul="Persuratan & SK">
+    <ShellAdmin judul={rt ? "Riwayat Surat Warga Saya" : "Persuratan & SK"}>
       {pesan && <p className="no-print mb-4 rounded-xl bg-teal-50 p-3 text-sm text-teal-900">{pesan}</p>}
       {error && <ErrorBox pesan={error} />}
 
+      {rt && (
+        <p className="no-print mb-5 rounded-2xl border border-teal-200 bg-teal-50 p-4 text-sm text-teal-900">
+          Ini <strong>riwayat surat masyarakat RT Anda</strong> saja — surat yang diajukan/dibuat untuk warga RT Anda.
+          Penerbitan &amp; pemrosesan surat dilakukan perangkat desa, jadi di backend RT tidak ada form buat surat.
+        </p>
+      )}
+      {!rt && (
       <div className="no-print mb-5 flex flex-wrap gap-2">
         {([["template", "📄 Template Surat"], ["manual", "✍️ Buat Manual & Antrean"]] as const).map(([id, label]) => (
           <button key={id} onClick={() => setTab(id)}
@@ -89,6 +97,7 @@ export default function SuratPage() {
           </button>
         ))}
       </div>
+      )}
 
       {preview?.isiSuratJson?.template && templateById(preview.isiSuratJson.template.templateId) && (
         <div className="mb-6">
@@ -106,16 +115,21 @@ export default function SuratPage() {
         </div>
       )}
 
-      {tab === "template" && !preview?.isiSuratJson?.template && (
+      {!rt && tab === "template" && !preview?.isiSuratJson?.template && (
         <FormTemplateSurat onTerbitkan={terbitkanTemplate} />
       )}
 
       {preview && !preview.isiSuratJson?.template && (
         <div className="card print-area mb-6">
-          <div className="border-b-4 border-double border-slate-800 pb-3 text-center">
-            <p className="text-sm font-semibold tracking-wide uppercase">Pemerintah {KABUPATEN}</p>
-            <p className="text-sm uppercase">{KECAMATAN}</p>
-            <p className="text-xl font-extrabold uppercase">{NAMA_DESA}</p>
+          <div className="flex items-center gap-3 border-b-4 border-double border-slate-800 pb-3 sm:gap-5">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/lambang/garuda-pancasila.jpg" alt="Lambang Garuda Pancasila" className="h-16 w-16 shrink-0 object-contain [print-color-adjust:exact] sm:h-20 sm:w-20" />
+            <div className="min-w-0 flex-1 text-center">
+              <p className="text-sm font-semibold tracking-wide uppercase">Pemerintah {KABUPATEN}</p>
+              <p className="text-sm uppercase">{KECAMATAN}</p>
+              <p className="text-xl font-extrabold uppercase">{NAMA_DESA}</p>
+            </div>
+            <span aria-hidden className="w-16 shrink-0 sm:w-20" />
           </div>
           <h2 className="mt-6 text-center font-extrabold underline">{preview.jenisSurat.toUpperCase()}</h2>
           <p className="text-center text-sm">Nomor: {preview.nomorSurat ?? "-"}</p>
@@ -141,7 +155,7 @@ export default function SuratPage() {
         </div>
       )}
 
-      {tab === "manual" && (
+      {!rt && tab === "manual" && (
       <div className="no-print grid gap-4 lg:grid-cols-5">
         <div className="lg:col-span-2">
           <Kartu>
@@ -187,6 +201,29 @@ export default function SuratPage() {
           </Kartu>
         </div>
       </div>
+      )}
+      {rt && (
+        <div className="no-print">
+          <Kartu>
+            <h2 className="mb-1 font-bold">✉️ Riwayat Surat Warga RT Anda</h2>
+            <p className="mb-3 text-xs text-slate-500">Klik Preview untuk melihat suratnya. Status DIAJUKAN WARGA = menunggu diproses perangkat desa.</p>
+            {!data && <Loading />}
+            {data && (data.surat.length === 0 ? <p className="text-sm text-slate-500">Belum ada warga RT Anda yang membuat/mengajukan surat.</p> : (
+              <ul className="divide-y divide-slate-100 text-sm">
+                {data.surat.map((s: any) => (
+                  <li key={s.id} className="py-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span><strong>{s.jenisSurat}</strong><span className="block text-slate-500">{s.nomorSurat ?? "belum bernomor"} · {s.pemohon ? `${s.pemohon.namaLengkap} (${s.pemohon.dusun} RT ${s.pemohon.rt}/RW ${s.pemohon.rw})` : "-"} · {tanggal(s.createdAt)}</span>
+                      <span className="block text-slate-500">{s.perihal}</span></span>
+                      <StatusBadge status={s.statusPengajuan} />
+                    </div>
+                    <button className="btn-ghost mt-2 !px-3 !py-1.5 text-xs" onClick={() => setPreview(s)}>Preview Surat</button>
+                  </li>
+                ))}
+              </ul>
+            ))}
+          </Kartu>
+        </div>
       )}
     </ShellAdmin>
   );

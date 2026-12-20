@@ -11,6 +11,7 @@ const EKSTENSI_OK = [".pdf", ".jpg", ".jpeg", ".png", ".doc", ".docx", ".xls", "
 export async function GET(req: Request) {
   const admin = await wajibAdmin();
   if (!admin) return NextResponse.json({ error: "Login perangkat desa dulu." }, { status: 401 });
+  if (admin.role === "RT") return NextResponse.json({ error: "Backend RT tidak mengakses E-Arsip desa." }, { status: 403 });
   const q = new URL(req.url).searchParams.get("q")?.trim() ?? "";
   const arsip = await prisma.arsipDokumen.findMany({
     where: q ? { OR: [{ judulDokumen: { contains: q } }, { tags: { contains: q } }, { nomorDokumen: { contains: q } }] } : {},

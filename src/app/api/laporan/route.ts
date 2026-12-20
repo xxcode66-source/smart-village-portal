@@ -1,14 +1,24 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { ambilSesi } from "@/lib/auth";
-import { catatLog } from "@/lib/rbac";
+import { catatLog, filterWilayah, dalamWilayah } from "@/lib/rbac";
 
 // Laporan/pengaduan warga. Warga: buat + lihat miliknya. Perangkat: lihat semua + tanggapi.
 export async function GET() {
   const sesi = await ambilSesi();
   if (!sesi) return NextResponse.json({ error: "Login dulu." }, { status: 401 });
+  // Perangkat wilayah (RT/RW/Kadus): hanya laporan masyarakat wilayahnya.
+  let where: { nikPelapor?: string | { in: string[] } } = {};
+  if (sesi.tipe === "warga") where = { nikPelapor: sesi.nik };
+  else {
+    const wilayah = filterWilayah(sesi);
+    if (Object.keys(wilayah).length) {
+      const nik = (await prisma.penduduk.findMany({ where: wilayah, select: { nik: true } })).map((p) => p.nik);
+      where = { nikPelapor: { in: nik } };
+    }
+  }
   const laporan = await prisma.laporanWarga.findMany({
-    where: sesi.tipe === "warga" ? { nikPelapor: sesi.nik } : {},
+    where,
     orderBy: { createdAt: "desc" },
     take: 100,
   });
@@ -37,6 +47,11 @@ export async function PATCH(req: Request) {
   const b = await req.json().catch(() => ({}));
   if (!["BARU", "DIPROSES", "SELESAI", "DITOLAK"].includes(String(b.status)))
     return NextResponse.json({ error: "Status tidak valid." }, { status: 400 });
+  const ada = await prisma.laporanWarga.findUnique({ where: { id: Number(b.id) } });
+  if (!ada) return NextResponse.json({ error: "Laporan tidak ditemukan." }, { status: 404 });
+  const pelapor = await prisma.penduduk.findUnique({ where: { nik: ada.nikPelapor } });
+  if (pelapor && !dalamWilayah(sesi, pelapor)) return NextResponse.json({ error: "Laporan di luar wilayah akses Anda." }, { status: 403 });
+  if (!pelapor && sesi.role === "RT") return NextResponse.json({ error: "Laporan di luar wilayah akses Anda." }, { status: 403 });
   const laporan = await prisma.laporanWarga.update({
     where: { id: Number(b.id) },
     data: { status: b.status, tanggapan: b.tanggapan ? String(b.tanggapan).slice(0, 2000) : undefined },

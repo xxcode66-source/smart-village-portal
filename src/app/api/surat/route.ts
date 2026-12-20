@@ -19,12 +19,16 @@ export async function GET() {
   if (!admin) return NextResponse.json({ error: "Login perangkat desa dulu." }, { status: 401 });
   const wilayah = filterWilayah(admin);
   const surat = await prisma.suratKeluar.findMany({
-    where: Object.keys(wilayah).length ? { OR: [{ pemohon: wilayah }, { createdBy: admin.userId }] } : {},
+    // RT: HANYA riwayat surat warga RT-nya (read-only). Role wilayah lain
+    // tetap bisa melihat surat yang ia buat sendiri.
+    where: admin.role === "RT"
+      ? { pemohon: wilayah }
+      : Object.keys(wilayah).length ? { OR: [{ pemohon: wilayah }, { createdBy: admin.userId }] } : {},
     include: { pemohon: { select: { nik: true, namaLengkap: true, dusun: true, rw: true, rt: true } } },
     orderBy: { createdAt: "desc" },
     take: 100,
   });
-  return NextResponse.json({ surat });
+  return NextResponse.json({ surat, role: admin.role, wilayah });
 }
 
 // POST: admin membuat surat (nomor langsung terbit) ATAU warga mengajukan (tanpa nomor).
@@ -62,6 +66,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true, surat });
   }
 
+  if (sesi.role === "RT") return NextResponse.json({ error: "Backend RT hanya melihat riwayat surat warganya — penerbitan surat oleh perangkat desa." }, { status: 403 });
   const nikPemohon = body.nikPemohon ? String(body.nikPemohon) : null;
   if (nikPemohon && !/^\d{16}$/.test(nikPemohon)) return NextResponse.json({ error: "NIK pemohon harus 16 digit." }, { status: 400 });
   if (nikPemohon) {
@@ -92,6 +97,7 @@ export async function POST(req: Request) {
 export async function PATCH(req: Request) {
   const admin = await wajibAdmin();
   if (!admin) return NextResponse.json({ error: "Login perangkat desa dulu." }, { status: 401 });
+  if (admin.role === "RT") return NextResponse.json({ error: "Backend RT hanya melihat riwayat surat warganya." }, { status: 403 });
   const { id, status } = await req.json().catch(() => ({}));
   if (!["DIPROSES", "SELESAI"].includes(String(status))) return NextResponse.json({ error: "Status tidak valid." }, { status: 400 });
   const surat = await prisma.suratKeluar.findUnique({ where: { id: Number(id) }, include: { pemohon: true } });

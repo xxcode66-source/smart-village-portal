@@ -16,10 +16,10 @@ export const KOP_SURAT = {
 };
 
 /**
- * Lambang resmi (file di public/lambang/, unggahan Axell 19 Des 2026):
- * Garuda Pancasila untuk tanda tangan Kepala Desa, Benteng Pancasila
- * Kabupaten Subang untuk tanda tangan Sekretaris Desa. Kop surat
- * menampilkan keduanya mengapit kop.
+ * Lambang resmi (file di public/lambang/, unggahan Axell 19 Des 2026).
+ * Kop surat menampilkan SATU lambang saja di header, mengikuti
+ * penandatangan: Kepala Desa = Garuda Pancasila, Sekretaris Desa =
+ * Benteng Pancasila Kabupaten Subang. Area tanda tangan tanpa lambang.
  */
 export const LAMBANG = {
   garuda: "/lambang/garuda-pancasila.jpg",

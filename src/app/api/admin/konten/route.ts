@@ -7,6 +7,7 @@ import { catatLog } from "@/lib/rbac";
 export async function GET() {
   const admin = await wajibAdmin();
   if (!admin) return NextResponse.json({ error: "Login perangkat desa dulu." }, { status: 401 });
+  if (admin.role === "RT") return NextResponse.json({ error: "Backend RT tidak mengelola berita, galeri, dan marketplace." }, { status: 403 });
   const [profil, berita, galeri, produk] = await Promise.all([
     prisma.profilDesa.findUnique({ where: { id: 1 } }),
     prisma.beritaDesa.findMany({ orderBy: { createdAt: "desc" }, take: 50 }),

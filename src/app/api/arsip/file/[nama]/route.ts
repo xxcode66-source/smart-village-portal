@@ -12,6 +12,7 @@ const TIPE: Record<string, string> = {
 export async function GET(_req: Request, { params }: { params: Promise<{ nama: string }> }) {
   const admin = await wajibAdmin();
   if (!admin) return NextResponse.json({ error: "Login perangkat desa dulu." }, { status: 401 });
+  if (admin.role === "RT") return NextResponse.json({ error: "Backend RT tidak mengakses E-Arsip desa." }, { status: 403 });
   const { nama } = await params;
   const aman = path.basename(decodeURIComponent(nama));
   try {

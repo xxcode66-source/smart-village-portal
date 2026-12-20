@@ -44,17 +44,23 @@ export function PreviewSurat({
   const tgl = tanggalSurat ? tanggal(new Date(tanggalSurat)) : tanggal(new Date());
   return (
     <div className="card print-area !p-8 sm:!p-10">
+      {/* Kop: SATU lambang di header mengikuti penandatangan —
+          Kepala Desa = Garuda, Sekretaris Desa = Benteng Pancasila. */}
       <div className="flex items-center gap-3 border-b-4 border-double border-slate-800 pb-3 sm:gap-5">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={LAMBANG.garuda} alt="Lambang Garuda Pancasila" className="h-16 w-auto shrink-0 object-contain [print-color-adjust:exact] sm:h-20" />
+        <img
+          src={penandatangan.jabatan === "Sekretaris Desa" ? LAMBANG.bentengPancasila : LAMBANG.garuda}
+          alt={penandatangan.jabatan === "Sekretaris Desa" ? "Lambang Benteng Pancasila Kabupaten Subang" : "Lambang Garuda Pancasila"}
+          className="h-16 w-16 shrink-0 object-contain [print-color-adjust:exact] sm:h-20 sm:w-20"
+        />
         <div className="min-w-0 flex-1 text-center">
           <p className="text-sm font-semibold tracking-wide uppercase">{KOP_SURAT.pemerintah}</p>
           <p className="text-sm uppercase">{KOP_SURAT.kecamatan}</p>
           <p className="text-xl font-extrabold uppercase">{KOP_SURAT.desa}</p>
           <p className="text-xs text-slate-600">Alamat: {KOP_SURAT.alamat}</p>
         </div>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={LAMBANG.bentengPancasila} alt="Lambang Benteng Pancasila Kabupaten Subang" className="h-16 w-auto shrink-0 object-contain [print-color-adjust:exact] sm:h-20" />
+        {/* Penyeimbang supaya teks kop tetap di tengah */}
+        <span aria-hidden className="w-16 shrink-0 sm:w-20" />
       </div>
       <h2 className="mt-6 text-center font-extrabold underline">{judulSurat(template, nilai).toUpperCase()}</h2>
       <p className="text-center text-sm">
@@ -107,14 +113,8 @@ export function PreviewSurat({
         <div className="text-left">
           <p>Kasomalang Kulon, {tgl}</p>
           <p className="mt-1">{penandatangan.jabatan} Kasomalang Kulon</p>
-          {/* Lambang penandatangan: Garuda untuk Kepala Desa, Benteng Pancasila untuk Sekretaris Desa. */}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={penandatangan.jabatan === "Sekretaris Desa" ? LAMBANG.bentengPancasila : LAMBANG.garuda}
-            alt={penandatangan.jabatan === "Sekretaris Desa" ? "Lambang Benteng Pancasila Kabupaten Subang" : "Lambang Garuda Pancasila"}
-            className="mt-3 h-20 w-auto object-contain [print-color-adjust:exact]"
-          />
-          <p className="mt-3 font-bold underline">{penandatangan.nama || "( ______________________ )"}</p>
+          {/* Area TTD bersih tanpa lambang — lambang hanya satu di kop header. */}
+          <p className="mt-20 font-bold underline">{penandatangan.nama || "( ______________________ )"}</p>
           <p className="text-xs text-slate-500">Tanda tangan basah &amp; stempel</p>
         </div>
       </div>
