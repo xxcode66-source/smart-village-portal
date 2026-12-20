@@ -20,6 +20,29 @@ body { @apply bg-slate-50 text-slate-800 antialiased; }
 .badge { @apply inline-flex shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold; }
 section[id] { scroll-margin-top: 110px; }
 
+/* ===== v7: backend RT/RW/Dusun ala aplikasi HP Android ===== */
+body { -webkit-tap-highlight-color: transparent; }
+/* Di shell HP kartu lebih ringkas supaya muat satu layar */
+.shell-hp .card { padding: 1rem; border-radius: 1.25rem; }
+/* Kolom HP sempit walau viewport laptop lebar: grid desktop dilipat.
+   (Kelas lg:/xl:/md: di halaman admin tidak boleh melebar keluar HP.) */
+@media (min-width: 640px) {
+  .shell-hp .lg\:grid-cols-2, .shell-hp .lg\:grid-cols-5,
+  .shell-hp .xl\:grid-cols-2, .shell-hp .md\:grid-cols-3 { grid-template-columns: minmax(0, 1fr); }
+  .shell-hp .lg\:grid-cols-3, .shell-hp .lg\:grid-cols-4,
+  .shell-hp .lg\:grid-cols-6, .shell-hp .sm\:grid-cols-3,
+  .shell-hp .sm\:grid-cols-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .shell-hp [class*="lg:col-span-"], .shell-hp [class*="xl:col-span-"] { grid-column: auto; }
+  /* Penduduk: kartu (bukan tabel lebar) di shell HP */
+  .shell-hp .sm\:hidden { display: block; }
+  .shell-hp .sm\:block { display: none; }
+}
+@media (max-width: 640px) {
+  /* Target sentuh min 48px + font input 16px (tidak zoom sendiri saat diketik) */
+  .input { font-size: 16px; min-height: 48px; }
+  .btn, .btn-amber, .btn-ghost, .btn-merah { min-height: 48px; }
+}
+
 /* ===== v3: animasi & desain 3D portal publik ===== */
 /* Kartu miring 3D saat diarahkan kursor (PC) / ditekan (HP) */
 .kartu-3d {

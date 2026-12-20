@@ -53,11 +53,14 @@ export default function DashboardAdmin() {
   if (!data) return <ShellAdmin judul="Dashboard"><Loading /></ShellAdmin>;
 
   const rt = data.role === "RT";
+  // Petugas wilayah (KADUS/RW/RT) tampil di shell HP Android satu kolom.
+  const wilayah = ["KADUS", "RW", "RT"].includes(data.role);
+  const labelWilayah = data.role === "KADUS" ? "Dusun" : data.role;
   const antrean = [
-    ["🧾", rt ? "Setoran PBB masyarakat menunggu" : "Setoran PBB menunggu verifikasi", data.setoranMenunggu, "/admin/pbb", "text-amber-600"],
+    ["🧾", wilayah ? "Setoran PBB masyarakat menunggu" : "Setoran PBB menunggu verifikasi", data.setoranMenunggu, "/admin/pbb", "text-amber-600"],
     ["✉️", rt ? "Surat warga diajukan (diproses desa)" : "Permohonan surat warga", data.suratMenunggu, "/admin/surat", "text-sky-700"],
     ...(rt ? [] : [["🛍️", "Produk UMKM menunggu persetujuan", data.produkPending, "/admin/konten", "text-violet-700"] as const]),
-    ["📣", rt ? "Laporan masyarakat baru" : "Laporan warga baru", data.laporanBaru, "/admin/laporan", "text-rose-600"],
+    ["📣", wilayah ? "Laporan masyarakat baru" : "Laporan warga baru", data.laporanBaru, "/admin/laporan", "text-rose-600"],
     ["📝", "Usulan perubahan data", data.pengajuanMenunggu, "/admin/pengajuan", "text-teal-700"],
     ["🔗", "SPPT belum tertaut NIK", data.spptBelumTertaut, "/admin/pbb", "text-red-600"],
   ] as const;
@@ -65,7 +68,7 @@ export default function DashboardAdmin() {
   const wilayahTeks = Object.entries(data.wilayah).map(([k, v]) => `${k} ${v}`).join(", ");
 
   return (
-    <ShellAdmin judul={rt ? "Dashboard RT" : "Dashboard Perangkat Desa"}>
+    <ShellAdmin judul={wilayah ? `Beranda ${labelWilayah}` : "Dashboard Perangkat Desa"}>
       {/* Sapaan + ringkasan wilayah */}
       <div className="mb-5 overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-900 via-teal-900 to-teal-700 p-5 text-white shadow-sm sm:p-6">
         <p className="text-lg font-extrabold sm:text-xl">Halo, {data.nama} 👋</p>
@@ -73,6 +76,7 @@ export default function DashboardAdmin() {
           Masuk sebagai <strong>{data.role.replaceAll("_", " ")}</strong>
           {wilayahTeks && <> — semua angka di bawah khusus wilayah Anda: <strong>{wilayahTeks}</strong></>}.
           {rt && <> Backend RT hanya untuk masyarakat Anda: penduduk, riwayat surat, PBB, pengajuan &amp; laporan.</>}
+          {wilayah && !rt && <> Semua menu ada di navigasi bawah seperti aplikasi HP.</>}
         </p>
         <p className="mt-3 inline-flex rounded-full bg-white/15 px-3.5 py-1.5 text-sm font-semibold ring-1 ring-white/25">
           {totalAntrean > 0 ? `📥 ${totalAntrean} antrean menunggu ditindaklanjuti` : "🎉 Semua antrean bersih"}
@@ -80,8 +84,8 @@ export default function DashboardAdmin() {
       </div>
 
       {/* KPI utama */}
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Kpi ikon="👥" nilai={data.totalPenduduk} label={rt ? "Penduduk RT saya" : "Penduduk aktif"}
+      <div className={`grid grid-cols-2 gap-3 ${wilayah ? "" : "lg:grid-cols-4 lg:gap-4"}`}>
+        <Kpi ikon="👥" nilai={data.totalPenduduk} label={wilayah ? `Penduduk ${labelWilayah} saya` : "Penduduk aktif"}
           sub={`${data.totalKk} KK · ♂ ${data.laki} · ♀ ${data.perempuan}`} warna="text-teal-800" href="/admin/penduduk" />
         <Kpi ikon="🧾" nilai={`${data.persenPbbTahunIni}%`} label={`Realisasi PBB ${data.tahunIni}`}
           sub={`${rupiah(data.realisasiTahunIni)} dari ${rupiah(data.targetTahunIni)}`} warna="text-emerald-700" href="/admin/pbb" />
@@ -91,11 +95,11 @@ export default function DashboardAdmin() {
           sub={`${data.suratTotal} total riwayat surat · ${data.bansosAktif} penerima bansos aktif`} warna="text-sky-700" href="/admin/surat" />
       </div>
 
-      <div className="mt-6 grid gap-4 lg:grid-cols-3">
+      <div className={`mt-5 grid gap-4 ${wilayah ? "" : "lg:grid-cols-3"}`}>
         {/* Antrean kerja */}
-        <div className="card lg:col-span-2">
+        <div className={`card ${wilayah ? "" : "lg:col-span-2"}`}>
           <h2 className="mb-1 font-bold">📥 Antrean Kerja</h2>
-          <p className="mb-3 text-xs text-slate-500">Klik untuk langsung memproses.{!rt && " Setoran PBB dari RT harus diverifikasi desa sebelum jadi LUNAS."}</p>
+          <p className="mb-3 text-xs text-slate-500">Klik untuk langsung memproses.{!wilayah && " Setoran PBB dari RT harus diverifikasi desa sebelum jadi LUNAS."}</p>
           <ul className="divide-y divide-slate-100">
             {antrean.map(([ikon, label, jumlah, href, warna]) => (
               <li key={label}>
@@ -108,30 +112,53 @@ export default function DashboardAdmin() {
               </li>
             ))}
           </ul>
-          <h3 className="mt-5 mb-2 text-sm font-bold">{rt ? "Penduduk per RT/RW" : "Penduduk per Dusun"}</h3>
+          <h3 className="mt-5 mb-2 text-sm font-bold">{wilayah ? "Penduduk per RT/RW" : "Penduduk per Dusun"}</h3>
           <div className="flex flex-wrap gap-2">
-            {(rt ? data.perRt : data.perDusun.map((d: any) => ({ label: d.dusun, jumlah: d.jumlah }))).map((d: any) => (
+            {(wilayah ? data.perRt : data.perDusun.map((d: any) => ({ label: d.dusun, jumlah: d.jumlah }))).map((d: any) => (
               <span key={d.label} className="rounded-full bg-teal-50 px-3.5 py-1.5 text-sm text-teal-900 ring-1 ring-teal-100">{d.label}: <strong>{d.jumlah}</strong> jiwa</span>
             ))}
           </div>
-          {!rt && <p className="mt-3 text-xs text-slate-400">Konten publik: {data.beritaTotal} berita terbit · {data.produkTotal} produk UMKM tampil di marketplace.</p>}
+          {!wilayah && <p className="mt-3 text-xs text-slate-400">Konten publik: {data.beritaTotal} berita terbit · {data.produkTotal} produk UMKM tampil di marketplace.</p>}
         </div>
 
         {/* Aksi cepat sesuai role */}
         <Kartu>
           <h2 className="mb-3 font-bold">⚡ Aksi Cepat</h2>
+          {wilayah ? (
+            <div className="grid grid-cols-3 gap-2">
+              {([
+                ["/admin/penduduk", "Warga", "👥", "bg-teal-50"],
+                ["/admin/pbb", "PBB", "🧾", "bg-amber-50"],
+                ["/admin/surat", rt ? "Riwayat Surat" : "Surat", "✉️", "bg-sky-50"],
+                ["/admin/pengajuan", "Pengajuan", "📝", "bg-violet-50"],
+                ["/admin/laporan", "Laporan", "📣", "bg-rose-50"],
+                ...(rt ? [] : ([
+                  ["/admin/konten", "Konten", "📰", "bg-emerald-50"],
+                  ["/admin/jadwal", "Jadwal", "🗓️", "bg-orange-50"],
+                  ["/admin/arsip", "E-Arsip", "🗄️", "bg-slate-100"],
+                ] as const)),
+              ] as const).map(([href, label, ikon, warna]) => (
+                <Link key={href} href={href}
+                  className="flex min-h-24 flex-col items-center justify-center gap-1.5 rounded-3xl bg-slate-50 px-1 py-3 text-center ring-1 ring-slate-100 transition active:scale-95">
+                  <span aria-hidden className={`flex h-12 w-12 items-center justify-center rounded-2xl text-2xl ${warna}`}>{ikon}</span>
+                  <span className="text-xs leading-tight font-bold text-slate-700">{label}</span>
+                </Link>
+              ))}
+            </div>
+          ) : (
           <div className="grid gap-2">
-            <Link href="/admin/penduduk" className="btn-ghost justify-start">👥 {rt ? "Lihat / Tambah Penduduk Saya" : "Cari / Tambah Penduduk"}</Link>
-            <Link href="/admin/pbb" className="btn-ghost justify-start">🧾 {rt ? "PBB Masyarakat Saya" : "PBB & Setoran RT"}</Link>
-            <Link href="/admin/surat" className="btn-ghost justify-start">✉️ {rt ? "Riwayat Surat Warga" : "Buat Surat"}</Link>
+            <Link href="/admin/penduduk" className="btn-ghost justify-start">👥 Cari / Tambah Penduduk</Link>
+            <Link href="/admin/pbb" className="btn-ghost justify-start">🧾 PBB &amp; Setoran RT</Link>
+            <Link href="/admin/surat" className="btn-ghost justify-start">✉️ Buat Surat</Link>
             <Link href="/admin/pengajuan" className="btn-ghost justify-start">📝 Pengajuan Warga</Link>
             <Link href="/admin/laporan" className="btn-ghost justify-start">📣 Laporan Warga</Link>
-            {!rt && <Link href="/admin/konten" className="btn-ghost justify-start">📰 Berita, Galeri &amp; Toko</Link>}
-            {!rt && <Link href="/admin/jadwal" className="btn-ghost justify-start">🗓️ Jadwal / Agenda</Link>}
-            {!rt && <Link href="/admin/arsip" className="btn-ghost justify-start">🗄️ E-Arsip</Link>}
+            <Link href="/admin/konten" className="btn-ghost justify-start">📰 Berita, Galeri &amp; Toko</Link>
+            <Link href="/admin/jadwal" className="btn-ghost justify-start">🗓️ Jadwal / Agenda</Link>
+            <Link href="/admin/arsip" className="btn-ghost justify-start">🗄️ E-Arsip</Link>
             {data.role === "SUPER_ADMIN" && <a href="/api/admin/backup" className="btn-amber justify-start">⬇ 1-Klik Backup Database (.sql)</a>}
           </div>
-          {!rt && data.jadwalTerdekat?.length > 0 && (
+          )}
+          {!wilayah && data.jadwalTerdekat?.length > 0 && (
             <>
               <h3 className="mt-5 mb-2 text-sm font-bold">🗓️ Agenda Terdekat</h3>
               <ul className="space-y-2 text-xs text-slate-600">
@@ -153,14 +180,14 @@ export default function DashboardAdmin() {
       </div>
 
       {/* Demografi */}
-      <div className="mt-6 grid gap-4 md:grid-cols-3">
+      <div className={`mt-5 grid gap-4 ${wilayah ? "" : "md:grid-cols-3"}`}>
         <DaftarBar judul="Kelompok Umur" ikon="🎂" data={data.kelompokUmur} kosong="Belum ada data penduduk." />
         <DaftarBar judul="Pekerjaan Terbanyak" ikon="💼" data={data.pekerjaanTop} kosong="Belum ada data pekerjaan." />
         <DaftarBar judul="Pendidikan Terbanyak" ikon="🎓" data={data.pendidikanTop} kosong="Belum ada data pendidikan." />
       </div>
 
       {/* Aktivitas terakhir wilayah ini */}
-      <div className="mt-6 grid gap-4 lg:grid-cols-3">
+      <div className={`mt-5 grid gap-4 ${wilayah ? "" : "lg:grid-cols-3"}`}>
         <Kartu>
           <h2 className="mb-3 font-bold">✉️ Surat Terakhir</h2>
           {!data.suratTerbaru?.length && <p className="text-sm text-slate-500">Belum ada surat.</p>}
@@ -210,9 +237,9 @@ export default function DashboardAdmin() {
 
       {/* Grafik PBB */}
       <div className="card mt-6">
-        <h2 className="mb-1 font-bold">🧾 Realisasi PBB per Tahun{rt ? " (RT saya)" : ""}</h2>
+        <h2 className="mb-1 font-bold">🧾 Realisasi PBB per Tahun{wilayah ? ` (${labelWilayah} saya)` : ""}</h2>
         <p className="mb-4 text-xs text-slate-500">Target vs realisasi lunas. Tunggakan total {rupiah(data.tunggakan)}.</p>
-        <div className="h-72">
+        <div className={wilayah ? "h-56" : "h-72"}>
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={data.perTahun}>
               <CartesianGrid strokeDasharray="3 3" />

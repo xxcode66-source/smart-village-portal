@@ -1,10 +1,20 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { NAMA_DESA } from "@/lib/format";
 
 export const metadata: Metadata = {
   title: `Smart Village Portal — ${NAMA_DESA}`,
   description: "Sistem Informasi Manajemen & Pelayanan Desa Terintegrasi",
+  // Bisa "Tambah ke layar utama" di HP Android seperti aplikasi.
+  manifest: "/manifest.webmanifest",
+  appleWebApp: { capable: true, title: "Smart Village", statusBarStyle: "default" },
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: "#064e3b",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

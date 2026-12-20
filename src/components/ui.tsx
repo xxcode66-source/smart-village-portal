@@ -101,49 +101,182 @@ const MENU_ADMIN: { grup: string; item: [string, string, string][] }[] = [
 // Backend RT berbeda dari admin desa: hanya penduduk RT-nya, riwayat surat
 // warganya, PBB masyarakatnya, pengajuan & laporan masyarakatnya.
 // Tanpa E-Arsip, marketplace/konten, jadwal, dan galeri.
-const MENU_RT: { grup: string; item: [string, string, string][] }[] = [
-  { grup: "Utama", item: [["/admin", "Dashboard RT", "▦"]] },
-  {
-    grup: "Masyarakat Saya",
-    item: [
-      ["/admin/penduduk", "Penduduk Saya", "👥"],
-      ["/admin/pbb", "PBB Masyarakat", "🧾"],
-      ["/admin/surat", "Riwayat Surat Warga", "✉️"],
-      ["/admin/pengajuan", "Pengajuan Warga", "📝"],
-      ["/admin/laporan", "Laporan Warga", "📣"],
-    ],
-  },
-];
 const HALAMAN_TERLARANG_RT = ["/admin/konten", "/admin/jadwal", "/admin/arsip"];
+
+// ===== v7: backend RT/RW/Dusun = aplikasi HP Android =====
+// Petugas wilayah (KADUS/RW/RT) hanya memakai HP, jadi shell-nya bukan
+// sidebar desktop: app bar di atas, konten satu kolom seukuran layar HP
+// (walau dibuka di laptop tetap kolom HP di tengah), navigasi bawah ala
+// Android (Beranda/Warga/PBB/Surat/Lainnya), dan menu sisanya di bottom
+// sheet "Lainnya". Admin desa (SUPER_ADMIN/KADES) tetap sidebar lebar.
+const ROLE_WILAYAH = ["KADUS", "RW", "RT"];
+const LABEL_ROLE: Record<string, string> = {
+  SUPER_ADMIN: "Super Admin", KADES: "Kepala Desa",
+  KADUS: "Kepala Dusun", RW: "Ketua RW", RT: "Ketua RT",
+};
+const NAV_HP = [
+  ["/admin", "Beranda", "🏠"], ["/admin/penduduk", "Warga", "👥"],
+  ["/admin/pbb", "PBB", "🧾"], ["/admin/surat", "Surat", "✉️"],
+] as const;
+
+type SesiAdmin = {
+  nama: string; role: string;
+  wilayahDusun: string | null; wilayahRw: string | null; wilayahRt: string | null;
+};
 
 export function ShellAdmin({ judul, children }: { judul: string; children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
-  const [role, setRole] = useState<string | null>(null);
+  const [sesi, setSesi] = useState<SesiAdmin | null | undefined>(undefined);
+  const [sheet, setSheet] = useState(false);
   useEffect(() => {
     fetch("/api/auth/me").then((r) => r.json())
-      .then((d) => setRole(d?.sesi?.tipe === "admin" ? d.sesi.role : ""))
-      .catch(() => setRole(""));
+      .then((d) => setSesi(d?.sesi?.tipe === "admin" ? d.sesi : null))
+      .catch(() => setSesi(null));
   }, []);
+  useEffect(() => { setSheet(false); }, [pathname]);
+  useEffect(() => {
+    if (!sheet) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setSheet(false); };
+    window.addEventListener("keydown", onKey);
+    document.body.style.overflow = "hidden";
+    return () => { window.removeEventListener("keydown", onKey); document.body.style.overflow = ""; };
+  }, [sheet]);
+
+  const role = sesi?.role ?? "";
   const rt = role === "RT";
+  const petugasWilayah = ROLE_WILAYAH.includes(role);
   useEffect(() => {
     if (rt && HALAMAN_TERLARANG_RT.some((h) => pathname.startsWith(h))) router.replace("/admin");
   }, [rt, pathname, router]);
-  const menu = role === null ? MENU_ADMIN.slice(0, 1) : rt ? MENU_RT : MENU_ADMIN;
+
   async function keluar() {
     await fetch("/api/auth/logout", { method: "POST" });
     router.push("/login-admin");
   }
   const aktif = (href: string) => (href === "/admin" ? pathname === "/admin" : pathname.startsWith(href));
+
+  // Role belum diketahui: jangan tampilkan sidebar lalu berubah jadi HP.
+  if (sesi === undefined) {
+    return (
+      <div className="grid min-h-screen place-items-center">
+        <p className="animate-pulse text-sm font-semibold text-slate-500">Memuat…</p>
+      </div>
+    );
+  }
+
+  if (petugasWilayah && sesi) {
+    const wilayah = [
+      sesi.wilayahDusun,
+      sesi.wilayahRw ? `RW ${sesi.wilayahRw}` : null,
+      sesi.wilayahRt ? `RT ${sesi.wilayahRt}` : null,
+    ].filter(Boolean).join(" · ");
+    const menuSheet: [string, string, string][] = [
+      ["/admin/pengajuan", "Pengajuan Warga", "📝"],
+      ["/admin/laporan", "Laporan Warga", "📣"],
+      ...(rt ? [] : ([
+        ["/admin/konten", "Berita, Galeri & Toko", "📰"],
+        ["/admin/jadwal", "Jadwal / Agenda", "🗓️"],
+        ["/admin/arsip", "E-Arsip", "🗄️"],
+      ] as [string, string, string][])),
+    ];
+    const lainnyaAktif = sheet || menuSheet.some(([href]) => aktif(href));
+    return (
+      <div className="min-h-screen bg-slate-200/70 sm:py-0">
+        <div className="shell-hp relative mx-auto min-h-screen w-full max-w-[430px] bg-slate-50 shadow-2xl ring-1 ring-slate-900/10">
+          {/* App bar ala Android */}
+          <header className="no-print sticky top-0 z-30 bg-gradient-to-r from-emerald-950 via-teal-900 to-teal-800 text-white shadow-md"
+            style={{ paddingTop: "env(safe-area-inset-top)" }}>
+            <div className="flex items-center gap-3 px-4 py-3">
+              <span aria-hidden className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-white/15 text-sm font-extrabold ring-1 ring-white/25">SV</span>
+              <div className="min-w-0 flex-1 leading-tight">
+                <h1 className="truncate text-[17px] font-extrabold">{judul}</h1>
+                <p className="truncate text-xs text-emerald-200">
+                  {sesi.nama} · {LABEL_ROLE[role] ?? role}{wilayah ? ` · ${wilayah}` : ""}
+                </p>
+              </div>
+              <span aria-hidden className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-amber-500 text-base font-extrabold text-white ring-2 ring-white/40">
+                {sesi.nama.trim().charAt(0).toUpperCase() || "?"}
+              </span>
+            </div>
+          </header>
+
+          <main className="px-4 pt-4 pb-28">{children}</main>
+
+          {/* Bottom sheet "Lainnya" */}
+          {sheet && (
+            <div className="no-print fixed inset-0 z-50 flex items-end justify-center bg-black/50" role="dialog" aria-modal="true" aria-label="Menu lainnya"
+              onClick={() => setSheet(false)}>
+              <div className="w-full max-w-[430px] rounded-t-3xl bg-white px-4 pt-2 pb-6 shadow-2xl"
+                style={{ paddingBottom: "max(1.5rem, env(safe-area-inset-bottom))" }}
+                onClick={(e) => e.stopPropagation()}>
+                <div aria-hidden className="mx-auto mb-3 h-1.5 w-12 rounded-full bg-slate-300" />
+                <div className="mb-2 flex items-center gap-3 px-1">
+                  <span aria-hidden className="flex h-11 w-11 items-center justify-center rounded-full bg-teal-700 text-lg font-extrabold text-white">
+                    {sesi.nama.trim().charAt(0).toUpperCase() || "?"}
+                  </span>
+                  <div className="min-w-0 leading-tight">
+                    <p className="truncate font-extrabold text-emerald-950">{sesi.nama}</p>
+                    <p className="truncate text-xs text-slate-500">{LABEL_ROLE[role] ?? role}{wilayah ? ` · ${wilayah}` : ""} · {NAMA_DESA}</p>
+                  </div>
+                </div>
+                <nav className="divide-y divide-slate-100">
+                  {menuSheet.map(([href, label, ikon]) => (
+                    <Link key={href} href={href} aria-current={aktif(href) ? "page" : undefined}
+                      className={`flex min-h-14 items-center gap-3.5 rounded-xl px-2 text-[15px] font-semibold transition active:bg-teal-50 ${aktif(href) ? "text-teal-800" : "text-slate-700"}`}>
+                      <span aria-hidden className={`flex h-10 w-10 items-center justify-center rounded-2xl text-lg ${aktif(href) ? "bg-teal-100" : "bg-slate-100"}`}>{ikon}</span>
+                      <span className="flex-1">{label}</span>
+                      <span aria-hidden className="text-slate-300">›</span>
+                    </Link>
+                  ))}
+                  <Link href="/" className="flex min-h-14 items-center gap-3.5 rounded-xl px-2 text-[15px] font-semibold text-slate-700 transition active:bg-teal-50">
+                    <span aria-hidden className="flex h-10 w-10 items-center justify-center rounded-2xl bg-slate-100 text-lg">🌐</span>
+                    <span className="flex-1">Lihat Portal Publik</span>
+                    <span aria-hidden className="text-slate-300">›</span>
+                  </Link>
+                  <button type="button" onClick={keluar}
+                    className="flex min-h-14 w-full items-center gap-3.5 rounded-xl px-2 text-left text-[15px] font-semibold text-red-600 transition active:bg-red-50">
+                    <span aria-hidden className="flex h-10 w-10 items-center justify-center rounded-2xl bg-red-50 text-lg">⏻</span>
+                    <span className="flex-1">Keluar</span>
+                  </button>
+                </nav>
+              </div>
+            </div>
+          )}
+
+          {/* Navigasi bawah ala Android */}
+          <nav className="no-print fixed inset-x-0 bottom-0 z-40 mx-auto w-full max-w-[430px] border-t border-slate-200 bg-white/95 shadow-[0_-4px_20px_rgb(0_0_0/0.06)] backdrop-blur"
+            style={{ paddingBottom: "env(safe-area-inset-bottom)" }} aria-label="Menu utama petugas wilayah">
+            <div className="grid grid-cols-5">
+              {NAV_HP.map(([href, label, ikon]) => (
+                <Link key={href} href={href} aria-current={aktif(href) ? "page" : undefined}
+                  className={`flex min-h-16 flex-col items-center justify-center gap-1 py-2 text-[11px] font-semibold transition active:scale-95 ${aktif(href) ? "text-teal-800" : "text-slate-400"}`}>
+                  <span aria-hidden className={`flex h-8 w-14 items-center justify-center rounded-full text-lg ${aktif(href) ? "bg-teal-100" : ""}`}>{ikon}</span>
+                  {label}
+                </Link>
+              ))}
+              <button type="button" onClick={() => setSheet(true)} aria-haspopup="dialog" aria-expanded={sheet}
+                className={`flex min-h-16 flex-col items-center justify-center gap-1 py-2 text-[11px] font-semibold transition active:scale-95 ${lainnyaAktif ? "text-teal-800" : "text-slate-400"}`}>
+                <span aria-hidden className={`flex h-8 w-14 items-center justify-center rounded-full text-lg ${lainnyaAktif ? "bg-teal-100" : ""}`}>☰</span>
+                Lainnya
+              </button>
+            </div>
+          </nav>
+        </div>
+      </div>
+    );
+  }
+
+  // Admin desa (SUPER_ADMIN/KADES): sidebar lebar seperti semula.
   return (
     <div className="min-h-screen lg:flex">
       <aside className="no-print flex flex-col bg-gradient-to-b from-emerald-950 to-teal-950 text-emerald-50 lg:sticky lg:top-0 lg:h-screen lg:w-72 lg:shrink-0">
         <div className="px-5 pt-5 pb-4">
           <Link href="/admin"><Logo gelap /></Link>
-          <p className="mt-3 text-xs leading-relaxed text-emerald-200/80">{rt ? "Backend RT — hanya masyarakat RT Anda: penduduk, riwayat surat, PBB, pengajuan & laporan." : "Backend perangkat desa — data terfilter wilayah akses akun Anda."}</p>
+          <p className="mt-3 text-xs leading-relaxed text-emerald-200/80">Backend perangkat desa — data terfilter wilayah akses akun Anda.</p>
         </div>
         <nav className="flex gap-1 overflow-x-auto px-3 pb-3 lg:flex-1 lg:flex-col lg:overflow-y-auto lg:overflow-x-visible">
-          {menu.map(({ grup, item }) => (
+          {MENU_ADMIN.map(({ grup, item }) => (
             <div key={grup} className="flex gap-1 lg:block">
               <p className="hidden px-3 pt-4 pb-1.5 text-[11px] font-bold tracking-widest text-emerald-300/70 uppercase lg:block">{grup}</p>
               {item.map(([href, label, ikon]) => (

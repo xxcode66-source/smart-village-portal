@@ -203,4 +203,6 @@ src/app/               # portal publik, login, dashboard warga & admin
 9. **Warga di HP**: menu utama **di bawah layar ala aplikasi Android** (Beranda, PBB, Surat, Toko, Laporan, Akun); desktop menu atas. PBB per tahun jadi grid sentuh besar.
 10. **Fitur warga bertambah**: beranda ringkasan, upload bukti PBB + status setoran, **jual produk UMKM** (pending → approve admin), **laporan/pengaduan + tanggapan desa**, berita & agenda di beranda, profil/KK/bansos lebih lengkap.
 
+11. **Backend RT/RW/Dusun ala aplikasi HP Android (v7)**: petugas wilayah (Kadus/RW/RT) hanya memakai HP, jadi tampilannya bukan sidebar desktop — **app bar** di atas (judul halaman + nama/jabatan/wilayah), konten **satu kolom seukuran layar HP** (dibuka di laptop pun tetap kolom HP di tengah), **navigasi bawah** Beranda/Warga/PBB/Surat/Lainnya, menu sisanya (Pengajuan, Laporan, Konten/Jadwal/E-Arsip untuk RW/Kadus, Portal Publik, Keluar) di **bottom sheet "Lainnya"**, dashboard menu tile ala aplikasi, target sentuh ≥48px, dan bisa **"Tambah ke layar utama"** (manifest + ikon). Admin desa (Super Admin/Kades) tetap sidebar lebar. Hak akses tidak berubah: RT tetap hanya masyarakat RT-nya.
+
 Akun demo tetap: perangkat `admin/admin123`, RT `rt1-1/rt12345`, warga NIK `3200000000000001`/`warga123` (data contoh).
