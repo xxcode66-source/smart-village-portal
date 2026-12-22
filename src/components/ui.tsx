@@ -18,14 +18,16 @@ export function Logo({ gelap = false }: { gelap?: boolean }) {
 }
 
 const NAV_PUBLIK = [
-  ["/", "Beranda", "🏠"], ["/visi-misi", "Visi Misi", "🎯"], ["/layanan", "Layanan", "✉️"],
-  ["/berita", "Berita", "📰"], ["/galeri", "Galeri", "🖼️"], ["/marketplace", "Marketplace", "🛍️"], ["/agenda", "Agenda", "🗓️"],
+  ["/", "Beranda", "🏠"], ["/visi-misi", "Visi Misi", "🎯"], ["/struktur-organisasi", "Perangkat Desa", "🏛️"],
+  ["/layanan", "Layanan", "✉️"], ["/cek-status", "Cek Status", "🔎"],
+  ["/berita", "Berita", "📰"], ["/galeri", "Galeri", "🖼️"], ["/marketplace", "Marketplace", "🛍️"],
+  ["/ojek", "Ojek Desa", "🛵"], ["/agenda", "Agenda", "🗓️"],
 ] as const;
 
 // Bottom nav HP ala aplikasi (5 menu utama, Marketplace di tengah menonjol).
 const NAV_BAWAH = [
   ["/", "Beranda", "🏠"], ["/berita", "Berita", "📰"], ["/marketplace", "Toko", "🛍️"],
-  ["/agenda", "Agenda", "🗓️"], ["/layanan", "Layanan", "✉️"],
+  ["/ojek", "Ojek", "🛵"], ["/layanan", "Layanan", "✉️"],
 ] as const;
 
 export function NavPublik() {
@@ -87,21 +89,26 @@ const MENU_ADMIN: { grup: string; item: [string, string, string][] }[] = [
   {
     grup: "Data & Layanan",
     item: [
-      ["/admin/penduduk", "Penduduk", "👥"], ["/admin/pbb", "PBB & Setoran RT", "🧾"],
+      ["/admin/penduduk", "Penduduk", "👥"], ["/admin/pendaftaran", "Pendaftaran Warga", "🪪"],
+      ["/admin/pbb", "PBB & Setoran RT", "🧾"],
       ["/admin/surat", "Persuratan", "✉️"], ["/admin/pengajuan", "Pengajuan Data", "📝"],
-      ["/admin/laporan", "Laporan Warga", "📣"],
+      ["/admin/laporan", "Laporan Warga", "📣"], ["/admin/bansos", "Bansos", "🤝"],
+      ["/admin/ojek", "Ojek & Antar Desa", "🛵"],
     ],
   },
   {
     grup: "Konten Publik",
-    item: [["/admin/konten", "Berita, Galeri & Toko", "📰"], ["/admin/jadwal", "Jadwal / Agenda", "🗓️"], ["/admin/arsip", "E-Arsip", "🗄️"]],
+    item: [
+      ["/admin/konten", "Berita, Galeri & Toko", "📰"], ["/admin/struktur", "Struktur Organisasi", "🏛️"],
+      ["/admin/jadwal", "Jadwal / Agenda", "🗓️"], ["/admin/arsip", "E-Arsip", "🗄️"],
+    ],
   },
 ];
 
 // Backend RT berbeda dari admin desa: hanya penduduk RT-nya, riwayat surat
 // warganya, PBB masyarakatnya, pengajuan & laporan masyarakatnya.
 // Tanpa E-Arsip, marketplace/konten, jadwal, dan galeri.
-const HALAMAN_TERLARANG_RT = ["/admin/konten", "/admin/jadwal", "/admin/arsip"];
+const HALAMAN_TERLARANG_RT = ["/admin/konten", "/admin/jadwal", "/admin/arsip", "/admin/ojek", "/admin/struktur"];
 
 // ===== v7: backend RT/RW/Dusun = aplikasi HP Android =====
 // Petugas wilayah (KADUS/RW/RT) hanya memakai HP, jadi shell-nya bukan
@@ -172,10 +179,14 @@ export function ShellAdmin({ judul, children }: { judul: string; children: React
       sesi.wilayahRt ? `RT ${sesi.wilayahRt}` : null,
     ].filter(Boolean).join(" · ");
     const menuSheet: [string, string, string][] = [
+      ["/admin/pendaftaran", "Pendaftaran Warga", "🪪"],
       ["/admin/pengajuan", "Pengajuan Warga", "📝"],
       ["/admin/laporan", "Laporan Warga", "📣"],
+      ["/admin/bansos", "Bansos Wilayah Saya", "🤝"],
       ...(rt ? [] : ([
+        ["/admin/ojek", "Ojek & Antar Desa", "🛵"],
         ["/admin/konten", "Berita, Galeri & Toko", "📰"],
+        ["/admin/struktur", "Struktur Organisasi", "🏛️"],
         ["/admin/jadwal", "Jadwal / Agenda", "🗓️"],
         ["/admin/arsip", "E-Arsip", "🗄️"],
       ] as [string, string, string][])),
@@ -316,7 +327,7 @@ export function ShellAdmin({ judul, children }: { judul: string; children: React
 
 export const MENU_WARGA = [
   ["beranda", "Beranda", "🏠"], ["pbb", "PBB", "🧾"], ["surat", "Surat", "✉️"],
-  ["toko", "Toko", "🛍️"], ["laporan", "Laporan", "📣"], ["akun", "Akun", "👤"],
+  ["ojek", "Ojek", "🛵"], ["toko", "Toko", "🛍️"], ["laporan", "Laporan", "📣"], ["akun", "Akun", "👤"],
 ] as const;
 
 export function ShellWarga({
@@ -364,7 +375,7 @@ export function ShellWarga({
           style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
           aria-label="Menu utama warga"
         >
-          <div className="mx-auto grid max-w-md grid-cols-6">
+          <div className="mx-auto grid max-w-md grid-cols-7">
             {MENU_WARGA.map(([id, label, ikon]) => (
               <button
                 key={id} onClick={() => onTab(id)}
@@ -399,10 +410,13 @@ export function StatusBadge({ status }: { status: string }) {
     AKTIF: "bg-emerald-100 text-emerald-800", PINDAH: "bg-amber-100 text-amber-800", MENINGGAL: "bg-slate-200 text-slate-700",
     MENUNGGU_RT: "bg-sky-100 text-sky-800", MENUNGGU_DESA: "bg-amber-100 text-amber-800",
     BARU: "bg-sky-100 text-sky-800",
+    MENUNGGU: "bg-amber-100 text-amber-800", NONAKTIF: "bg-slate-200 text-slate-700",
+    MENCARI_DRIVER: "bg-sky-100 text-sky-800", DIAMBIL: "bg-violet-100 text-violet-800",
+    DIANTAR: "bg-amber-100 text-amber-800", BATAL: "bg-red-100 text-red-700",
   };
   const label: Record<string, string> = {
     MENUNGGU_RT: "MENUNGGU RT", MENUNGGU_DESA: "MENUNGGU DESA", DIAJUKAN_WARGA: "DIAJUKAN WARGA",
-    PERLU_PERBAIKAN: "PERLU PERBAIKAN",
+    PERLU_PERBAIKAN: "PERLU PERBAIKAN", MENCARI_DRIVER: "MENCARI DRIVER",
   };
   return <span className={`badge ${warna[status] ?? "bg-slate-100 text-slate-700"}`}>{label[status] ?? status.replaceAll("_", " ")}</span>;
 }

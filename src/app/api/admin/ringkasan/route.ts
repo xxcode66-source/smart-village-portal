@@ -29,6 +29,7 @@ export async function GET() {
     setoranMenunggu, produkPending, laporanBaru, beritaTotal, produkTotal,
     jadwalTerdekat, bansosAktif, suratTotal, suratBulanIni, suratTerbaru,
     pengajuanTerbaru, laporanTerbaru, spptTotal, spptBelumTertaut,
+    pendaftaranMenunggu, resetMenunggu, driverMenunggu, orderOjekBerjalan,
   ] = await Promise.all([
     prisma.penduduk.findMany({
       where: { ...wilayah, statusPenduduk: "AKTIF" },
@@ -73,6 +74,13 @@ export async function GET() {
     }),
     prisma.pbbSppt.count({ where: wilayah }),
     prisma.pbbSppt.count({ where: { ...wilayah, kepemilikan: { none: { statusKepemilikan: "AKTIF" } } } }),
+    // v10 antrean baru, terfilter wilayah yang sama.
+    prisma.akunWarga.count({ where: { status: "MENUNGGU", ...(terbatas ? { penduduk: wilayah } : {}) } }),
+    ["SUPER_ADMIN", "KADES"].includes(admin.role)
+      ? prisma.permintaanResetPassword.count({ where: { status: "MENUNGGU" } })
+      : Promise.resolve(0),
+    rt ? Promise.resolve(0) : prisma.driverOjek.count({ where: { status: "MENUNGGU" } }),
+    rt ? Promise.resolve(0) : prisma.orderOjek.count({ where: { status: { in: ["MENCARI_DRIVER", "DIAMBIL", "DIANTAR"] } } }),
   ]);
 
   // --- Demografi dari penduduk aktif wilayah ini ---
@@ -132,5 +140,6 @@ export async function GET() {
     pengajuanTerbaru, laporanTerbaru,
     spptTotal, spptBelumTertaut, spptTertaut: spptTotal - spptBelumTertaut,
     targetTahunIni, realisasiTahunIni, persenPbbTahunIni, tahunIni,
+    pendaftaranMenunggu, resetMenunggu, driverMenunggu, orderOjekBerjalan,
   });
 }

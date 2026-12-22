@@ -102,6 +102,9 @@ export const LAYANAN = [
   ["📣", "Laporan Warga", "Lampu jalan mati, jalan rusak, drainase mampet — laporkan dari akun warga, ditanggapi perangkat desa.", "/login-warga", "Buat Laporan"],
   ["👨‍👩‍👧", "Data Keluarga & Bansos", "Lihat anggota KK lengkap dengan NIK tiap anggota, bantuan sosial (PKH, BPNT, PBI-KIS), dan ajukan pembaruan data.", "/login-warga", "Lihat Data Keluarga"],
   ["🗓️", "Agenda & Berita Desa", "Musdes, posyandu, kerja bakti, dan pengumuman resmi desa selalu ter-update di portal ini.", "/agenda", "Lihat Agenda"],
+  ["🛵", "Ojek & Antar Desa", "Antar orang, antar barang, titip belanja — driver warga sendiri yang di-acc desa, tarif tetap per zona, bayar langsung ke driver.", "/ojek", "Pesan Ojek Desa"],
+  ["🔎", "Cek Status & QR Surat", "Pantau pengajuan surat/laporan/order tanpa login pakai kode tiket + NIK, dan verifikasi keaslian surat lewat QR.", "/cek-status", "Cek Status Pengajuan"],
+  ["🏛️", "Struktur Organisasi", "Kenali kepala desa, sekdes, kaur/kasi, kadus, ketua RW dan RT wilayah Anda, lengkap dengan foto perangkat.", "/struktur-organisasi", "Lihat Perangkat Desa"],
 ] as const;
 
 export function KartuBerita({ b, delay = 0, besar = false }: { b: any; delay?: number; besar?: boolean }) {
@@ -170,10 +173,12 @@ export function KartuProduk({ p, delay = 0 }: { p: any; delay?: number }) {
             href={linkWa}
             target="_blank" rel="noreferrer"
             onClick={(e) => e.stopPropagation()}
-            className="mt-auto inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-teal-700 px-3 py-2.5 text-[13px] font-bold text-white shadow-sm transition hover:bg-teal-800 active:scale-[0.97]"
+            className="mt-auto inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#1faa55] px-3 py-3 text-sm font-extrabold text-white shadow-md ring-1 ring-green-700/30 transition hover:bg-[#178a44] active:scale-[0.97]"
             style={{ marginTop: "auto" }}
+            aria-label={`Chat WhatsApp penjual ${p.namaPenjual}`}
           >
-            💬 Pesan via WhatsApp
+            <span aria-hidden className="flex h-6 w-6 items-center justify-center rounded-full bg-white text-sm">💬</span>
+            Chat WA Penjual
           </a>
         </div>
       </motion.article>
@@ -224,8 +229,8 @@ export function KartuProduk({ p, delay = 0 }: { p: any; delay?: number }) {
                 </dl>
                 <div className="mt-6 flex flex-col gap-2 sm:flex-row">
                   <a href={linkWa} target="_blank" rel="noreferrer"
-                    className="inline-flex flex-1 items-center justify-center gap-2 rounded-2xl bg-teal-700 px-5 py-3.5 font-extrabold text-white shadow-sm transition hover:bg-teal-800 active:scale-[0.98]">
-                    💬 Pesan via WhatsApp
+                    className="inline-flex min-h-14 flex-1 items-center justify-center gap-2 rounded-2xl bg-[#1faa55] px-5 py-4 text-base font-extrabold text-white shadow-md ring-1 ring-green-700/30 transition hover:bg-[#178a44] active:scale-[0.98]">
+                    💬 Chat WA Penjual — Pesan Sekarang
                   </a>
                   <button type="button" onClick={() => setZoomGambar(true)} className="btn-ghost !rounded-2xl !px-5 !py-3.5">
                     🔍 Zoom Gambar
@@ -315,6 +320,9 @@ export function FooterPublik({ profil }: { profil?: any }) {
           <ul className="mt-2 space-y-1.5 text-sm">
             <li><Link className="hover:underline" href="/layanan">Layanan Warga</Link></li>
             <li><Link className="hover:underline" href="/marketplace">Marketplace Desa</Link></li>
+            <li><Link className="hover:underline" href="/ojek">Ojek &amp; Antar Desa</Link></li>
+            <li><Link className="hover:underline" href="/cek-status">Cek Status Pengajuan</Link></li>
+            <li><Link className="hover:underline" href="/struktur-organisasi">Struktur Organisasi</Link></li>
             <li><Link className="hover:underline" href="/dokumen-contoh">Contoh Dokumen Desa</Link></li>
           </ul>
         </div>
@@ -323,6 +331,7 @@ export function FooterPublik({ profil }: { profil?: any }) {
           <ul className="mt-2 space-y-1.5 text-sm">
             <li><Link className="hover:underline" href="/login-warga">Portal Warga</Link></li>
             <li><Link className="hover:underline" href="/daftar-warga">Daftar Akun Warga</Link></li>
+            <li><Link className="hover:underline" href="/lupa-password">Lupa Password</Link></li>
             <li><Link className="hover:underline" href="/login-admin">Perangkat Desa (RT/RW/Kadus/Admin)</Link></li>
           </ul>
         </div>

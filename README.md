@@ -4,6 +4,58 @@ Sistem Informasi Manajemen & Pelayanan Desa Terintegrasi berbasis **Next.js (App
 
 > Desa: **Kasomalang Kulon, Kecamatan Kasomalang, Kabupaten Subang** — 3 dusun, 7 RW, 29 RT (Dusun 1: RW 1–2; Dusun 2: RW 3 & 6; Dusun 3: RW 4, 5, 7; rincian RT di `src/lib/wilayah.ts`). Identitas ini tampil di portal publik & kop surat, diatur lewat `.env`.
 
+## v10 (23 Des 2026) — acc pendaftaran, bansos dikelola, QR surat, cek status, struktur organisasi, Ojek & Antar Desa
+
+Pilihan Bos dari daftar kekurangan v9.1, dieksekusi setelah Bos bilang
+"gas eksekusi". Urutan v10a inti lalu v10b ojek dalam satu rilis:
+
+- **Pendaftaran warga pakai acc/tolak**: akun baru berstatus `MENUNGGU` dan
+  **belum bisa login** sebelum diterima. Menu admin **Pendaftaran Warga**
+  menampilkan nama, dusun, RT/RW, nomor HP (tombol WA), dan tanggal daftar;
+  tombol **Terima** / **Tolak wajib alasan** (alasan terlihat warga saat
+  mencoba login; yang ditolak boleh daftar ulang). RT/RW hanya melihat
+  pendaftar wilayahnya, keputusan oleh Kadus/admin desa. Akun lama tetap
+  aktif. Antrean juga muncul di dashboard admin.
+- **Bansos dikelola admin**: menu **Bansos** untuk tambah/ubah/nonaktifkan
+  penerima (NIK, jenis, nomor kartu, tahun mulai) + **catat riwayat
+  penyaluran** (tanggal, bentuk, nominal, pencatat). Warga melihat
+  bantuannya + riwayat penyaluran di Portal Warga → Akun. Tulis hanya
+  Super Admin/Kades/Kadus; RT/RW melihat wilayahnya.
+- **QR verifikasi surat**: surat selesai mendapat kode verifikasi acak;
+  QR tampil di lembar surat tercetak (admin) dan di riwayat surat warga.
+  Scan membuka `/verifikasi/[kode]` yang hanya membuktikan nomor, jenis,
+  nama tersensor sebagian, dusun, dan tanggal terbit — **tanpa NIK/isi
+  surat**. Kode palsu/diubah terbaca tidak valid.
+- **Lupa password**: halaman `/lupa-password` (NIK + HP terdaftar) masuk
+  **antrean reset admin** di menu Pendaftaran Warga; password baru
+  ditetapkan Super Admin lalu disampaikan lewat WA. Respons publik selalu
+  generik (tidak membocorkan NIK terdaftar/tidaknya). Bukan reset mandiri
+  modal NIK+HP.
+- **Cek status tanpa login**: `/cek-status` memakai **kode tiket + NIK**
+  (surat `SRT-…`, laporan `LPR-…`, order ojek `OJK-…`) dan hanya
+  menampilkan status + timeline, dengan rate limit. Kode tiket tampil di
+  riwayat Portal Warga.
+- **Tombol Chat WA marketplace diperbesar**: hijau WA, besar, selalu
+  terlihat di tiap kartu produk dan di detail produk.
+- **Struktur organisasi + foto perangkat**: halaman publik
+  `/struktur-organisasi` (Kades, Sekdes, Kaur/Kasi, Kadus, RW, RT) dan
+  menu admin **Struktur Organisasi** untuk kelola nama/jabatan/foto/
+  wilayah/urutan. Nomor WA hanya tampil bila dicentang tampil.
+- **Ojek & Antar Desa** (`/ojek` + tab Ojek Portal Warga): driver warga
+  terdaftar mendaftar (motor, plat, WA, foto) lalu **di-acc admin** di menu
+  **Ojek & Antar Desa**; driver aktif bisa online/offline sendiri. Warga
+  order antar orang / antar barang / titip belanja dengan titik jemput,
+  tujuan, dan **tarif tetap per zona** (dalam dusun / antar dusun / ke
+  kecamatan; nominal awal contoh dan **bisa diubah admin** di menu yang
+  sama). Bayar tunai/transfer langsung ke driver, tanpa pembayaran online.
+  Status: mencari driver → diambil (atomik, tidak bisa diambil dua driver)
+  → diantar → selesai/batal, tombol Chat WA pemesan↔driver.
+- Tabel/kolom baru: `akun_warga.status/catatan_admin/diputuskan_*`,
+  `permintaan_reset_password`, `penyaluran_bansos`, `perangkat_desa`,
+  `driver_ojek`, `tarif_ojek`, `order_ojek`, `surat_keluar.kode_tiket/
+  kode_verifikasi`, `laporan_warga.kode_tiket`: di MySQL/XAMPP lokal
+  jalankan sekali `npx prisma db push`.
+
 ## v9.1 (22 Des 2026) — UI laporan warga menyesuaikan tampilan RT
 
 Kartu laporan di backend RT/RW/Kadus sebelumnya memakai desain layar lebar

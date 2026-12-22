@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { ShellAdmin, Kartu, Loading, ErrorBox, StatusBadge, ModalGambarZoom, api } from "@/components/ui";
 import { tanggal, NAMA_DESA } from "@/lib/format";
 import { FormTemplateSurat, PreviewSurat, type PayloadTemplate } from "@/components/template-surat";
+import { QrVerifikasi } from "@/components/qr";
 import { templateById } from "@/lib/template-surat";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -139,6 +140,7 @@ export default function SuratPage() {
             nomorSurat={preview.nomorSurat}
             penandatangan={preview.isiSuratJson.template.penandatangan ?? { jabatan: "Kepala Desa", nama: "" }}
             tanggalSurat={preview.isiSuratJson.template.tanggalSurat ?? ""}
+            kodeVerifikasi={preview.statusPengajuan === "SELESAI" ? preview.kodeVerifikasi : null}
           />
           <div className="no-print mt-4 flex justify-center gap-2">
             <button className="btn" onClick={() => window.print()}>Cetak / Simpan PDF</button>
@@ -171,11 +173,14 @@ export default function SuratPage() {
             ) : <p className="ml-6">{preview.perihal}</p>}
             <p>{preview.isiSuratJson?.keperluan ? `Surat keterangan ini dibuat untuk keperluan: ${preview.isiSuratJson.keperluan}.` : "Demikian surat keterangan ini dibuat untuk dipergunakan sebagaimana mestinya."}</p>
           </div>
-          <div className="mx-auto mt-10 max-w-2xl text-right text-sm">
+          <div className="mx-auto mt-10 flex max-w-2xl items-end justify-between gap-6 text-sm">
+            {preview.statusPengajuan === "SELESAI" && preview.kodeVerifikasi ? <QrVerifikasi kode={preview.kodeVerifikasi} ukuran={96} /> : <span />}
+            <div className="text-left">
             <p>{NAMA_DESA}, {tanggal(new Date())}</p>
             <p className="mt-1">Kepala Desa</p>
             <p className="mt-16 font-bold underline">( ______________________ )</p>
             <p className="text-xs text-slate-500">Tanda tangan basah & stempel</p>
+            </div>
           </div>
           <div className="no-print mt-6 flex justify-center gap-2">
             <button className="btn" onClick={() => window.print()}>Cetak / Simpan PDF</button>

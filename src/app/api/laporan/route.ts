@@ -2,10 +2,12 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { ambilSesi } from "@/lib/auth";
 import { catatLog, filterWilayah, dalamWilayah } from "@/lib/rbac";
+import { buatKodeTiket, lengkapiKodeLaporan } from "@/lib/kode";
 
 // Laporan/pengaduan warga. Warga: buat + lihat miliknya. Perangkat: lihat semua + tanggapi.
 export async function GET() {
   const sesi = await ambilSesi();
+  await lengkapiKodeLaporan().catch(() => {});
   if (!sesi) return NextResponse.json({ error: "Login dulu." }, { status: 401 });
   // Perangkat wilayah (RT/RW/Kadus): hanya laporan masyarakat wilayahnya.
   let where: { nikPelapor?: string | { in: string[] } } = {};
@@ -46,6 +48,7 @@ export async function POST(req: Request) {
       kategori: String(b.kategori || "Umum").slice(0, 60),
       judul: String(b.judul).slice(0, 200), isi: String(b.isi).slice(0, 3000),
       lokasi: b.lokasi ? String(b.lokasi).slice(0, 200) : null, fotoGambar: foto, status: "BARU",
+      kodeTiket: buatKodeTiket("LPR"),
     },
   });
   return NextResponse.json({ ok: true, laporan });

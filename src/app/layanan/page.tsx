@@ -6,9 +6,9 @@ import { usePublik, HalamanPublik, KepalaHalaman, LAYANAN } from "@/components/p
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const LANGKAH = [
-  ["1️⃣", "Daftar / Masuk", "Daftar akun warga pakai NIK yang terdaftar di data desa, lalu masuk Portal Warga dari HP atau laptop."],
+  ["1️⃣", "Daftar / Masuk", "Daftar akun warga pakai NIK yang terdaftar di data desa, tunggu di-acc perangkat desa, lalu masuk Portal Warga dari HP atau laptop."],
   ["2️⃣", "Pilih Layanan", "Ajukan surat, upload bukti bayar PBB, jual produk, atau buat laporan — semua dari menu bawah di HP."],
-  ["3️⃣", "Pantau Status", "Status pengajuan terlihat real-time: menunggu RT, menunggu desa, diproses, sampai selesai/lunas."],
+  ["3️⃣", "Pantau Status", "Status pengajuan terlihat di Portal Warga, atau tanpa login pakai kode tiket + NIK di menu Cek Status."],
   ["4️⃣", "Selesai", "Nomor surat terbit, PBB jadi lunas, produk tampil di marketplace — tanpa bolak-balik ke kantor desa."],
 ] as const;
 

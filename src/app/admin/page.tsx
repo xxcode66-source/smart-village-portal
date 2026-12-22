@@ -57,6 +57,10 @@ export default function DashboardAdmin() {
   const wilayah = ["KADUS", "RW", "RT"].includes(data.role);
   const labelWilayah = data.role === "KADUS" ? "Dusun" : data.role;
   const antrean = [
+    ["🪪", wilayah ? "Pendaftaran warga menunggu acc" : "Pendaftaran warga menunggu acc", data.pendaftaranMenunggu ?? 0, "/admin/pendaftaran", "text-teal-700"],
+    ...(!wilayah || data.role === "KADES" ? [["🔑", "Permintaan lupa password", data.resetMenunggu ?? 0, "/admin/pendaftaran", "text-violet-700"] as const] : []),
+    ...(rt ? [] : [["🛵", "Driver ojek menunggu acc", data.driverMenunggu ?? 0, "/admin/ojek", "text-orange-600"] as const]),
+    ...(rt ? [] : [["🧾", "Order ojek berjalan", data.orderOjekBerjalan ?? 0, "/admin/ojek", "text-sky-700"] as const]),
     ["🧾", wilayah ? "Setoran PBB masyarakat menunggu" : "Setoran PBB menunggu verifikasi", data.setoranMenunggu, "/admin/pbb", "text-amber-600"],
     ["✉️", rt ? "Surat warga diajukan (diproses desa)" : "Permohonan surat warga", data.suratMenunggu, "/admin/surat", "text-sky-700"],
     ...(rt ? [] : [["🛍️", "Produk UMKM menunggu persetujuan", data.produkPending, "/admin/konten", "text-violet-700"] as const]),
@@ -130,10 +134,14 @@ export default function DashboardAdmin() {
                 ["/admin/penduduk", "Warga", "👥", "bg-teal-50"],
                 ["/admin/pbb", "PBB", "🧾", "bg-amber-50"],
                 ["/admin/surat", rt ? "Riwayat Surat" : "Surat", "✉️", "bg-sky-50"],
+                ["/admin/pendaftaran", "Pendaftaran", "🪪", "bg-teal-50"],
                 ["/admin/pengajuan", "Pengajuan", "📝", "bg-violet-50"],
                 ["/admin/laporan", "Laporan", "📣", "bg-rose-50"],
+                ["/admin/bansos", "Bansos", "🤝", "bg-emerald-50"],
                 ...(rt ? [] : ([
+                  ["/admin/ojek", "Ojek", "🛵", "bg-amber-50"],
                   ["/admin/konten", "Konten", "📰", "bg-emerald-50"],
+                  ["/admin/struktur", "Struktur", "🏛️", "bg-sky-50"],
                   ["/admin/jadwal", "Jadwal", "🗓️", "bg-orange-50"],
                   ["/admin/arsip", "E-Arsip", "🗄️", "bg-slate-100"],
                 ] as const)),
@@ -148,6 +156,10 @@ export default function DashboardAdmin() {
           ) : (
           <div className="grid gap-2">
             <Link href="/admin/penduduk" className="btn-ghost justify-start">👥 Cari / Tambah Penduduk</Link>
+            <Link href="/admin/pendaftaran" className="btn-ghost justify-start">🪪 Pendaftaran Warga (Acc/Tolak)</Link>
+            <Link href="/admin/bansos" className="btn-ghost justify-start">🤝 Bansos & Penyaluran</Link>
+            <Link href="/admin/ojek" className="btn-ghost justify-start">🛵 Ojek & Antar Desa</Link>
+            <Link href="/admin/struktur" className="btn-ghost justify-start">🏛️ Struktur Organisasi</Link>
             <Link href="/admin/pbb" className="btn-ghost justify-start">🧾 PBB &amp; Setoran RT</Link>
             <Link href="/admin/surat" className="btn-ghost justify-start">✉️ Buat Surat</Link>
             <Link href="/admin/pengajuan" className="btn-ghost justify-start">📝 Pengajuan Warga</Link>

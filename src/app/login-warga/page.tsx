@@ -31,7 +31,17 @@ export default function LoginWarga() {
             <div><label className="label">Password</label><input className="input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" /></div>
             <button className="btn w-full" disabled={loading}>{loading ? "Memeriksa…" : "Masuk"}</button>
           </form>
-          <p className="mt-4 text-center text-sm text-slate-500">Belum punya akun? <Link href="/daftar-warga" className="font-semibold text-teal-700">Daftar dengan NIK</Link></p>
+          <p className="mt-4 text-center text-sm text-slate-500">
+            Lupa password? <Link href="/lupa-password" className="font-semibold text-teal-700">Minta reset ke desa</Link>
+          </p>
+          <p className="mt-1.5 text-center text-sm text-slate-500">
+            Belum punya akun? <Link href="/daftar-warga" className="font-semibold text-teal-700">Daftar dengan NIK</Link>
+            {" · "}<Link href="/cek-status" className="font-semibold text-teal-700">Cek status pengajuan</Link>
+          </p>
+          <p className="mt-3 rounded-xl bg-amber-50 p-3 text-center text-xs leading-relaxed text-amber-900">
+            Baru daftar? Akun menunggu acc perangkat desa dulu sebelum bisa login.
+            Bila ditolak, alasannya muncul di sini saat Anda mencoba masuk.
+          </p>
         </Kartu>
       </main>
     </div>

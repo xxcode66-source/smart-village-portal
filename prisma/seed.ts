@@ -257,7 +257,79 @@ async function main() {
     }
   }
 
-  console.log("Seed selesai: 14 penduduk dummy (12 aktif + 1 contoh pindah + 1 contoh meninggal), 9 akun perangkat, 1 akun warga, bansos, 7 SPPT PBB dummy rapi (2019-2026, 1 belum tertaut + 1 contoh mutasi), surat, jadwal, arsip, profil/berita/galeri/marketplace/setoran/laporan contoh, histori pindah/meninggal v3.");
+
+  // ===== v10 contoh: antrean pendaftaran, struktur organisasi, tarif +
+  // driver ojek, penyaluran bansos, kode tiket/verifikasi surat contoh =====
+  // 1 pendaftar MENUNGGU acc (Sari) supaya menu Pendaftaran Warga langsung
+  // bisa dicoba; akun Budi tetap AKTIF.
+  await prisma.akunWarga.upsert({
+    where: { nik: "3200000000000002" },
+    update: {},
+    create: { nik: "3200000000000002", passwordHash: hash("warga123"), noHp: "081200000002", status: "MENUNGGU" as never },
+  });
+
+  const perangkatContoh = [
+    { nama: "Kepala Desa (Contoh)", jabatan: "Kepala Desa", kategori: "KADES", urutan: 1 },
+    { nama: "Sekretaris Desa (Contoh)", jabatan: "Sekretaris Desa", kategori: "SEKDES", urutan: 2 },
+    { nama: "Kaur Keuangan (Contoh)", jabatan: "Kaur Keuangan", kategori: "KAUR_KASI", urutan: 3 },
+    { nama: "Kasi Pelayanan (Contoh)", jabatan: "Kasi Pelayanan", kategori: "KAUR_KASI", urutan: 4 },
+    { nama: "Kadus Dusun 1 (Contoh)", jabatan: "Kepala Dusun 1", kategori: "KADUS", dusun: "Dusun 1", urutan: 5 },
+    { nama: "Kadus Dusun 2 (Contoh)", jabatan: "Kepala Dusun 2", kategori: "KADUS", dusun: "Dusun 2", urutan: 6 },
+    { nama: "Kadus Dusun 3 (Contoh)", jabatan: "Kepala Dusun 3", kategori: "KADUS", dusun: "Dusun 3", urutan: 7 },
+    { nama: "Ketua RW 001 (Contoh)", jabatan: "Ketua RW 001", kategori: "RW", dusun: "Dusun 1", rw: "001", urutan: 8 },
+    { nama: "Ketua RT 001/RW 001 (Contoh)", jabatan: "Ketua RT 001", kategori: "RT", dusun: "Dusun 1", rw: "001", rt: "001", urutan: 9 },
+  ];
+  for (const pr of perangkatContoh) {
+    const ada = await prisma.perangkatDesa.findFirst({ where: { jabatan: pr.jabatan } });
+    if (!ada) await prisma.perangkatDesa.create({ data: pr });
+  }
+
+  const tarifContoh = [
+    { zona: "DALAM_DUSUN", label: "Dalam satu dusun", nominal: 5000, urutan: 1 },
+    { zona: "ANTAR_DUSUN", label: "Antar dusun (dalam desa)", nominal: 10000, urutan: 2 },
+    { zona: "KE_KECAMATAN", label: "Ke kecamatan / luar desa dekat", nominal: 20000, urutan: 3 },
+  ];
+  for (const t of tarifContoh) {
+    await prisma.tarifOjek.upsert({ where: { zona: t.zona }, update: {}, create: t });
+  }
+
+  // Driver contoh aktif + online (Rudi, montir) dan 1 menunggu acc (Joko).
+  await prisma.driverOjek.upsert({
+    where: { nik: "3200000000000011" },
+    update: {},
+    create: {
+      nik: "3200000000000011", nama: "Rudi Hartono (Contoh Driver)", noWa: "081200000005",
+      motor: "Honda Beat (Contoh)", platNomor: "T 0000 XX", dusun: "Dusun 1", rw: "001", rt: "001",
+      status: "AKTIF" as never, online: true,
+    },
+  });
+  await prisma.driverOjek.upsert({
+    where: { nik: "3200000000000004" },
+    update: {},
+    create: {
+      nik: "3200000000000004", nama: "Joko Prasetyo (Contoh)", noWa: "081200000003",
+      motor: "Yamaha Mio (Contoh)", platNomor: "T 0001 XX", dusun: "Dusun 1", rw: "002", rt: "002",
+      status: "MENUNGGU" as never, online: false,
+    },
+  });
+
+  // Contoh riwayat penyaluran untuk bansos PKH Budi.
+  const pkhBudi = await prisma.bansosWarga.findFirst({ where: { nik: "3200000000000001", jenisBantuan: "PKH" } });
+  if (pkhBudi) {
+    const adaPenyaluran = await prisma.penyaluranBansos.findFirst({ where: { bansosId: pkhBudi.id } });
+    if (!adaPenyaluran) {
+      await prisma.penyaluranBansos.create({
+        data: {
+          bansosId: pkhBudi.id, tanggal: new Date(), bentuk: "Tunai (Contoh)", nominal: 200000,
+          keterangan: "Contoh penyaluran — ganti dengan data asli lewat menu admin Bansos.",
+          dicatatOleh: "Seed data contoh",
+        },
+      });
+    }
+  }
+
+  console.log("Seed selesai v10: + antrean pendaftaran contoh, struktur organisasi contoh, tarif & driver ojek contoh, penyaluran bansos contoh. " +
+    " 14 penduduk dummy (12 aktif + 1 contoh pindah + 1 contoh meninggal), 9 akun perangkat, 1 akun warga, bansos, 7 SPPT PBB dummy rapi (2019-2026, 1 belum tertaut + 1 contoh mutasi), surat, jadwal, arsip, profil/berita/galeri/marketplace/setoran/laporan contoh, histori pindah/meninggal v3.");
 }
 
 main()

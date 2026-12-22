@@ -15,6 +15,16 @@ export async function POST(req: Request) {
   if (!akun || !(await bcrypt.compare(String(password), akun.passwordHash))) {
     return NextResponse.json({ error: "NIK atau password salah. Belum punya akun? Daftar dulu." }, { status: 401 });
   }
+  if (akun.status === "MENUNGGU")
+    return NextResponse.json(
+      { error: `Akun Anda masih menunggu acc perangkat desa (${akun.penduduk.dusun} RT ${akun.penduduk.rt}/RW ${akun.penduduk.rw}). Tunggu kabar lewat nomor HP terdaftar, atau tanyakan ke RT/perangkat desa.` },
+      { status: 403 },
+    );
+  if (akun.status === "DITOLAK")
+    return NextResponse.json(
+      { error: `Pendaftaran akun Anda ditolak perangkat desa${akun.catatanAdmin ? `: ${akun.catatanAdmin}` : "."} Perbaiki datanya lalu daftar ulang, atau hubungi perangkat desa.` },
+      { status: 403 },
+    );
   if (akun.penduduk.statusPenduduk === "MENINGGAL")
     return NextResponse.json({ error: "Akun ini tercatat atas nama warga yang sudah meninggal. Keluarga silakan hubungi perangkat desa." }, { status: 403 });
   resetBatas(req, "login-warga", String(nik));

@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { ambilSesi, wajibAdmin } from "@/lib/auth";
 import { filterWilayah, dalamWilayah, catatLog } from "@/lib/rbac";
 import { templateById, PEJABAT } from "@/lib/template-surat";
+import { buatKodeTiket, buatKodeVerifikasi, lengkapiKodeSurat } from "@/lib/kode";
 
 /** Foto KTP/KK privat: RT & warga hanya menerima penanda ada/tidak, bukan fotonya. */
 function tanpaFoto(surat: Record<string, unknown>) {
@@ -28,6 +29,7 @@ async function nomorBerikutnya(kode: string) {
 
 export async function GET() {
   const admin = await wajibAdmin();
+  await lengkapiKodeSurat().catch(() => {});
   if (!admin) return NextResponse.json({ error: "Login perangkat desa dulu." }, { status: 401 });
   const wilayah = filterWilayah(admin);
   const surat = await prisma.suratKeluar.findMany({
@@ -98,6 +100,7 @@ export async function POST(req: Request) {
         },
         fotoKtp: String(body.fotoKtp), fotoKk: String(body.fotoKk),
         statusPengajuan: "DIAJUKAN_WARGA",
+        kodeTiket: buatKodeTiket("SRT"),
       },
     });
     return NextResponse.json({ ok: true, surat: tanpaFoto(surat as unknown as Record<string, unknown>) });
@@ -119,6 +122,7 @@ export async function POST(req: Request) {
           nomorSurat: await nomorBerikutnya(kode), kodeKlasifikasi: kode, jenisSurat, nikPemohon, perihal,
           isiSuratJson: { keperluan: String(body.keperluan ?? ""), isi: String(body.isi ?? ""), ...(template ? { template } : {}) },
           statusPengajuan: "SELESAI", createdBy: sesi.userId,
+          kodeTiket: buatKodeTiket("SRT"), kodeVerifikasi: buatKodeVerifikasi(),
         },
       });
       await catatLog(sesi.nama, "Terbitkan surat", "surat", surat.nomorSurat ?? "", sesi.userId);
@@ -270,6 +274,8 @@ export async function PATCH(req: Request) {
           catatanAdmin: ["PERLU_PERBAIKAN", "DITOLAK"].includes(status) ? catatan : null,
           isiSuratJson: isiBaru as never,
           nomorSurat: status === "SELESAI" && !surat.nomorSurat ? await nomorBerikutnya(surat.kodeKlasifikasi) : surat.nomorSurat,
+          kodeTiket: surat.kodeTiket ?? buatKodeTiket("SRT"),
+          kodeVerifikasi: status === "SELESAI" ? surat.kodeVerifikasi ?? buatKodeVerifikasi() : surat.kodeVerifikasi,
           createdBy: surat.createdBy ?? admin.userId,
         },
       });

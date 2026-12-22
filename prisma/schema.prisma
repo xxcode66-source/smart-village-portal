@@ -99,14 +99,28 @@ model User {
   @@map("users")
 }
 
-model AkunWarga {
-  id           Int      @id @default(autoincrement())
-  nik          String   @unique @db.VarChar(16)
-  penduduk     Penduduk @relation(fields: [nik], references: [nik])
-  passwordHash String   @map("password_hash") @db.VarChar(255)
-  noHp         String   @map("no_hp") @db.VarChar(20)
-  createdAt    DateTime @default(now()) @map("created_at")
+enum StatusAkunWarga {
+  MENUNGGU
+  AKTIF
+  DITOLAK
+}
 
+model AkunWarga {
+  id           Int             @id @default(autoincrement())
+  nik          String          @unique @db.VarChar(16)
+  penduduk     Penduduk        @relation(fields: [nik], references: [nik])
+  passwordHash String          @map("password_hash") @db.VarChar(255)
+  noHp         String          @map("no_hp") @db.VarChar(20)
+  // v10: pendaftaran warga wajib di-acc perangkat desa dulu. Akun lama
+  // (sebelum v10) default AKTIF supaya tidak ikut antre ulang.
+  status       StatusAkunWarga @default(AKTIF)
+  catatanAdmin String?         @map("catatan_admin") @db.Text
+  diputuskanOleh String?       @map("diputuskan_oleh") @db.VarChar(120)
+  diputuskanPada DateTime?     @map("diputuskan_pada")
+  createdAt    DateTime        @default(now()) @map("created_at")
+  updatedAt    DateTime        @default(now()) @updatedAt @map("updated_at")
+
+  @@index([status, createdAt])
   @@map("akun_warga")
 }
 
@@ -161,8 +175,12 @@ model BansosWarga {
   statusAktif  Boolean      @default(true) @map("status_aktif")
   tahunMulai   Int          @map("tahun_mulai")
   keterangan   String?      @db.Text
+  createdAt    DateTime     @default(now()) @map("created_at")
+  updatedAt    DateTime     @default(now()) @updatedAt @map("updated_at")
+  penyaluran   PenyaluranBansos[]
 
   @@index([nik])
+  @@index([statusAktif, jenisBantuan])
   @@map("bansos_warga")
 }
 
@@ -234,6 +252,10 @@ model SuratKeluar {
   // jejak edit admin atas isian warga (siapa + kapan; detail field di
   // isiSuratJson.riwayatEdit). Edit hanya sebelum status final.
   catatanAdmin    String?     @map("catatan_admin") @db.Text
+  // v10: kode tiket cek status tanpa login (kode + NIK) dan kode QR
+  // verifikasi keaslian surat selesai (acak, tidak mengandung NIK/isi).
+  kodeTiket       String?     @unique @map("kode_tiket") @db.VarChar(20)
+  kodeVerifikasi  String?     @unique @map("kode_verifikasi") @db.VarChar(40)
   terakhirDieditOleh String?  @map("terakhir_diedit_oleh") @db.VarChar(120)
   terakhirDieditPada DateTime? @map("terakhir_diedit_pada")
   createdBy       Int?        @map("created_by")
@@ -437,6 +459,7 @@ model LaporanWarga {
   fotoGambar  String?       @map("foto_gambar") @db.Text
   status      StatusLaporan @default(BARU)
   tanggapan   String?       @db.Text
+  kodeTiket   String?       @unique @map("kode_tiket") @db.VarChar(20)
   createdAt   DateTime      @default(now()) @map("created_at")
   updatedAt   DateTime      @updatedAt @map("updated_at")
 
@@ -463,4 +486,154 @@ model RiwayatPenduduk {
 
   @@index([nik, createdAt])
   @@map("riwayat_penduduk")
+}
+
+// ===== v10 (23 Des 2026): acc pendaftaran, bansos dikelola, QR surat,
+// lupa password antrean admin, cek status, struktur organisasi, ojek =====
+
+enum StatusResetPassword {
+  MENUNGGU
+  SELESAI
+  DITOLAK
+}
+
+// Permintaan lupa password warga: masuk antrean admin, password baru
+// ditetapkan perangkat desa setelah verifikasi (bukan reset mandiri
+// modal NIK+HP saja). noHp disimpan untuk dicocokkan admin.
+model PermintaanResetPassword {
+  id             Int                 @id @default(autoincrement())
+  nik            String              @db.VarChar(16)
+  noHp           String              @map("no_hp") @db.VarChar(20)
+  status         StatusResetPassword @default(MENUNGGU)
+  catatanAdmin   String?             @map("catatan_admin") @db.Text
+  diputuskanOleh String?            @map("diputuskan_oleh") @db.VarChar(120)
+  diputuskanPada DateTime?           @map("diputuskan_pada")
+  createdAt      DateTime            @default(now()) @map("created_at")
+  updatedAt      DateTime            @default(now()) @updatedAt @map("updated_at")
+
+  @@index([status, createdAt])
+  @@index([nik, status])
+  @@map("permintaan_reset_password")
+}
+
+// Riwayat penyaluran bansos per penerima (tanggal, bentuk, nominal).
+model PenyaluranBansos {
+  id           Int         @id @default(autoincrement())
+  bansosId     Int         @map("bansos_id")
+  bansos       BansosWarga @relation(fields: [bansosId], references: [id], onDelete: Cascade)
+  tanggal      DateTime    @db.Date
+  bentuk       String      @db.VarChar(60)
+  nominal      Int?
+  keterangan   String?     @db.Text
+  dicatatOleh  String      @map("dicatat_oleh") @db.VarChar(120)
+  createdAt    DateTime    @default(now()) @map("created_at")
+
+  @@index([bansosId, tanggal])
+  @@map("penyaluran_bansos")
+}
+
+// Struktur organisasi + foto perangkat desa (halaman publik).
+// kategori: KADES | SEKDES | KAUR_KASI | KADUS | RW | RT | LAINNYA
+model PerangkatDesa {
+  id        Int      @id @default(autoincrement())
+  nama      String   @db.VarChar(120)
+  jabatan   String   @db.VarChar(120)
+  kategori  String   @default("LAINNYA") @db.VarChar(30)
+  dusun     String?  @db.VarChar(80)
+  rw        String?  @db.VarChar(10)
+  rt        String?  @db.VarChar(10)
+  noWa      String?  @map("no_wa") @db.VarChar(20)
+  tampilWa  Boolean  @default(false) @map("tampil_wa")
+  fotoUrl   String?  @map("foto_url") @db.Text
+  urutan    Int      @default(0)
+  isAktif   Boolean  @default(true) @map("is_aktif")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at")
+
+  @@index([isAktif, urutan])
+  @@map("perangkat_desa")
+}
+
+enum StatusDriverOjek {
+  MENUNGGU
+  AKTIF
+  DITOLAK
+  NONAKTIF
+}
+
+// Driver Ojek & Antar Desa: warga terdaftar daftar, admin acc dulu.
+model DriverOjek {
+  id             Int              @id @default(autoincrement())
+  nik            String           @unique @db.VarChar(16)
+  nama           String           @db.VarChar(120)
+  noWa           String           @map("no_wa") @db.VarChar(20)
+  motor          String           @db.VarChar(80)
+  platNomor      String           @map("plat_nomor") @db.VarChar(20)
+  dusun          String           @db.VarChar(80)
+  rw             String           @db.VarChar(10)
+  rt             String           @db.VarChar(10)
+  fotoUrl        String?          @map("foto_url") @db.Text
+  status         StatusDriverOjek @default(MENUNGGU)
+  online         Boolean          @default(false)
+  catatanAdmin   String?          @map("catatan_admin") @db.Text
+  diputuskanOleh String?          @map("diputuskan_oleh") @db.VarChar(120)
+  diputuskanPada DateTime?        @map("diputuskan_pada")
+  createdAt      DateTime         @default(now()) @map("created_at")
+  updatedAt      DateTime         @default(now()) @updatedAt @map("updated_at")
+  order          OrderOjek[]
+
+  @@index([status, online])
+  @@map("driver_ojek")
+}
+
+// Tarif per zona, bisa diubah admin (nominal awal hanya contoh/default).
+model TarifOjek {
+  id        Int      @id @default(autoincrement())
+  zona      String   @unique @db.VarChar(40)
+  label     String   @db.VarChar(120)
+  nominal   Int
+  urutan    Int      @default(0)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at")
+
+  @@map("tarif_ojek")
+}
+
+enum JenisOrderOjek {
+  ANTAR_ORANG
+  ANTAR_BARANG
+  TITIP_BELANJA
+}
+
+enum StatusOrderOjek {
+  MENCARI_DRIVER
+  DIAMBIL
+  DIANTAR
+  SELESAI
+  BATAL
+}
+
+model OrderOjek {
+  id           Int             @id @default(autoincrement())
+  kodeTiket    String          @unique @map("kode_tiket") @db.VarChar(20)
+  nikPemesan   String          @map("nik_pemesan") @db.VarChar(16)
+  namaPemesan  String          @map("nama_pemesan") @db.VarChar(120)
+  noWaPemesan  String          @map("no_wa_pemesan") @db.VarChar(20)
+  jenis        JenisOrderOjek
+  titikJemput  String          @map("titik_jemput") @db.VarChar(255)
+  tujuan       String          @db.VarChar(255)
+  zona         String          @db.VarChar(40)
+  tarif        Int
+  catatan      String?         @db.Text
+  status       StatusOrderOjek @default(MENCARI_DRIVER)
+  driverId     Int?            @map("driver_id")
+  driver       DriverOjek?     @relation(fields: [driverId], references: [id])
+  diambilPada  DateTime?       @map("diambil_pada")
+  selesaiPada  DateTime?       @map("selesai_pada")
+  createdAt    DateTime        @default(now()) @map("created_at")
+  updatedAt    DateTime        @default(now()) @updatedAt @map("updated_at")
+
+  @@index([status, createdAt])
+  @@index([nikPemesan, createdAt])
+  @@index([driverId, status])
+  @@map("order_ojek")
 }

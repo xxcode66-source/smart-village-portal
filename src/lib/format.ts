@@ -15,3 +15,10 @@ export const TAHUN_PBB = Array.from({ length: new Date().getFullYear() - 2019 + 
 export const NAMA_DESA = process.env.NEXT_PUBLIC_NAMA_DESA || "Desa Kasomalang Kulon";
 export const KECAMATAN = process.env.NEXT_PUBLIC_KECAMATAN || "Kecamatan Kasomalang";
 export const KABUPATEN = process.env.NEXT_PUBLIC_KABUPATEN || "Kabupaten Subang";
+
+/** Link chat WhatsApp dari nomor 08../62.. dengan pesan awal opsional. */
+export function linkWa(noWa: string, pesan?: string) {
+  let d = String(noWa ?? "").replace(/\D/g, "");
+  if (d.startsWith("0")) d = "62" + d.slice(1);
+  return `https://wa.me/${d}${pesan ? `?text=${encodeURIComponent(pesan)}` : ""}`;
+}

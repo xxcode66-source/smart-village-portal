@@ -6,6 +6,8 @@ import { ShellWarga, Kartu, Loading, ErrorBox, StatusBadge, PesanSukses, GambarK
 import { rupiah, tanggal, tanggalWaktu } from "@/lib/format";
 import { TEMPLATE_SURAT, templateById } from "@/lib/template-surat";
 import { KartuPbb } from "@/components/kartu-pbb";
+import { PanelOjek } from "@/components/ojek";
+import { QrVerifikasi } from "@/components/qr";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export default function DashboardWarga() {
@@ -81,15 +83,16 @@ export default function DashboardWarga() {
                 <p className="mt-1 text-sm text-teal-50">
                   Bayar lewat ketua RT setempat, lalu upload foto buktinya di menu PBB — RT &amp; desa yang memverifikasi.
                 </p>
-                <div className="mt-4 grid grid-cols-3 gap-2 text-center text-xs">
+                <div className="mt-4 grid grid-cols-2 gap-2 text-center text-xs sm:grid-cols-4">
                   <button onClick={() => gantiTab("pbb")} className="rounded-2xl bg-white/15 px-2 py-3 font-semibold transition active:scale-95">🧾<span className="mt-1 block">PBB Saya{setoranMenunggu ? ` (${setoranMenunggu} menunggu)` : ""}</span></button>
                   <button onClick={() => gantiTab("surat")} className="rounded-2xl bg-white/15 px-2 py-3 font-semibold transition active:scale-95">✉️<span className="mt-1 block">Ajukan Surat{suratPerluPerbaikan ? ` (⚠️ ${suratPerluPerbaikan} perlu perbaikan)` : suratBerjalan ? ` (${suratBerjalan} berjalan)` : ""}</span></button>
+                  <button onClick={() => gantiTab("ojek")} className="rounded-2xl bg-white/15 px-2 py-3 font-semibold transition active:scale-95">🛵<span className="mt-1 block">Ojek & Antar Desa</span></button>
                   <button onClick={() => gantiTab("toko")} className="rounded-2xl bg-white/15 px-2 py-3 font-semibold transition active:scale-95">🛍️<span className="mt-1 block">Jual Produk</span></button>
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
-                <Kartu><p className="text-2xl" aria-hidden>🤝</p><p className="mt-1 text-2xl font-extrabold text-teal-800">{data.bansos.length}</p><p className="text-sm text-slate-500">Bantuan sosial aktif</p>
+                <Kartu><p className="text-2xl" aria-hidden>🤝</p><p className="mt-1 text-2xl font-extrabold text-teal-800">{data.bansos.filter((b: any) => b.statusAktif).length}</p><p className="text-sm text-slate-500">Bantuan sosial aktif</p>
                   <button className="mt-1 text-sm font-bold text-teal-700" onClick={() => gantiTab("akun")}>Lihat detail →</button></Kartu>
                 <Kartu delay={0.05}><p className="text-2xl" aria-hidden>👨‍👩‍👧</p><p className="mt-1 text-2xl font-extrabold text-teal-800">{data.anggotaKk.length}</p><p className="text-sm text-slate-500">Anggota keluarga (1 KK)</p>
                   <button className="mt-1 text-sm font-bold text-teal-700" onClick={() => gantiTab("akun")}>Lihat KK →</button></Kartu>
@@ -302,6 +305,7 @@ export default function DashboardWarga() {
                           <span><strong>{s.jenisSurat}</strong>
                             <span className="block text-slate-500">{s.nomorSurat ?? "Nomor terbit setelah diproses"} · {tanggal(s.createdAt)}</span>
                             {(s.adaFotoKtp || s.adaFotoKk) && <span className="mt-0.5 block text-xs font-semibold text-teal-700">📎 Lampiran KTP{s.adaFotoKk ? " + KK" : ""} diterima desa</span>}
+                            {s.kodeTiket && <span className="mt-0.5 block text-xs text-slate-500">Kode tiket cek status: <strong className="font-mono">{s.kodeTiket}</strong></span>}
                           </span>
                           <StatusBadge status={s.statusPengajuan} />
                         </div>
@@ -366,6 +370,15 @@ export default function DashboardWarga() {
                             )}
                           </div>
                         )}
+                        {s.statusPengajuan === "SELESAI" && s.kodeVerifikasi && (
+                          <div className="mt-3 flex flex-wrap items-center gap-4 rounded-2xl border border-teal-100 bg-teal-50/60 p-3.5">
+                            <QrVerifikasi kode={s.kodeVerifikasi} ukuran={96} />
+                            <p className="min-w-48 flex-1 text-sm leading-relaxed text-teal-950">
+                              <strong>✅ QR verifikasi keaslian surat.</strong> Siapa pun yang menerima surat ini bisa
+                              memindai QR-nya untuk membuktikan surat resmi terbit dari desa — tanpa melihat NIK/isi surat Anda.
+                            </p>
+                          </div>
+                        )}
                         {s.statusPengajuan === "DITOLAK" && s.catatanAdmin && (
                           <p className="mt-2 rounded-xl bg-red-50 p-2.5 text-xs font-semibold text-red-800">Ditolak desa: {s.catatanAdmin} Silakan ajukan baru bila sudah sesuai.</p>
                         )}
@@ -377,6 +390,8 @@ export default function DashboardWarga() {
               </Kartu>
             </div>
           )}
+
+          {tab === "ojek" && <PanelOjek />}
 
           {tab === "toko" && (
             <div className="space-y-4">
@@ -478,7 +493,7 @@ export default function DashboardWarga() {
                         <div className="flex items-center justify-between gap-2">
                           <strong>{l.judul}</strong><StatusBadge status={l.status} />
                         </div>
-                        <p className="mt-0.5 text-xs text-slate-400">{l.kategori} · {tanggal(l.createdAt)}{l.lokasi ? ` · 📍 ${l.lokasi}` : ""}</p>
+                        <p className="mt-0.5 text-xs text-slate-400">{l.kategori} · {tanggal(l.createdAt)}{l.lokasi ? ` · 📍 ${l.lokasi}` : ""}{l.kodeTiket ? <> · kode tiket <strong className="font-mono">{l.kodeTiket}</strong></> : ""}</p>
                         {l.fotoGambar && (
                           // eslint-disable-next-line @next/next/no-img-element
                           <img src={l.fotoGambar} alt={`Foto laporan: ${l.judul}`} className="mt-2 h-36 w-full rounded-xl border border-slate-200 object-cover" />
@@ -549,6 +564,20 @@ export default function DashboardWarga() {
                         <span className="badge bg-teal-100 text-teal-800">{b.jenisBantuan.replaceAll("_", "-")}</span>
                         <p className="mt-2 text-sm">Nomor kartu: <strong>{b.nomorKartu ?? "-"}</strong></p>
                         <p className="text-sm text-slate-500">Sejak {b.tahunMulai} · {b.statusAktif ? "Aktif" : "Nonaktif"}</p>
+                        {b.keterangan && <p className="mt-1 text-xs text-slate-500">{b.keterangan}</p>}
+                        {(b.penyaluran ?? []).length > 0 && (
+                          <div className="mt-2.5 border-t border-teal-100 pt-2">
+                            <p className="text-xs font-extrabold text-teal-900">Riwayat penyaluran</p>
+                            <ul className="mt-1 space-y-1 text-xs text-slate-600">
+                              {b.penyaluran.map((s: any) => (
+                                <li key={s.id} className="flex flex-wrap justify-between gap-2">
+                                  <span>{tanggal(s.tanggal)} · {s.bentuk}{s.keterangan ? ` · ${s.keterangan}` : ""}</span>
+                                  {s.nominal != null && <strong>{rupiah(s.nominal)}</strong>}
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
                       </div>
                     ))}
                   </div>

@@ -1,6 +1,7 @@
 "use client";
 import { useMemo, useState } from "react";
 import { Kartu } from "@/components/ui";
+import { QrVerifikasi } from "@/components/qr";
 import { tanggal } from "@/lib/format";
 import {
   TEMPLATE_SURAT, LAMBANG, PEJABAT, isiPlaceholder, judulSurat,
@@ -32,13 +33,14 @@ function nilaiTampil(t: TemplateSurat, nilai: Record<string, string>) {
 
 /** Lembar surat bersih format resmi, siap cetak (print-area). */
 export function PreviewSurat({
-  template, nilai, nomorSurat, penandatangan, tanggalSurat,
+  template, nilai, nomorSurat, penandatangan, tanggalSurat, kodeVerifikasi,
 }: {
   template: TemplateSurat;
   nilai: Record<string, string>;
   nomorSurat?: string | null;
   penandatangan: { jabatan: string; nama: string };
   tanggalSurat: string;
+  kodeVerifikasi?: string | null;
 }) {
   const v = nilaiTampil(template, nilai);
   const tgl = tanggalSurat ? tanggal(new Date(tanggalSurat)) : tanggal(new Date());
@@ -107,7 +109,8 @@ export function PreviewSurat({
           );
         })}
       </div>
-      <div className="mx-auto mt-10 flex max-w-2xl justify-end text-sm">
+      <div className="mx-auto mt-10 flex max-w-2xl items-end justify-between gap-6 text-sm">
+        {kodeVerifikasi ? <QrVerifikasi kode={kodeVerifikasi} ukuran={96} /> : <span />}
         <div className="text-left">
           <p>Kasomalang Kulon, {tgl}</p>
           <p className="mt-1">{penandatangan.jabatan} Kasomalang Kulon</p>
