@@ -4,6 +4,16 @@ Sistem Informasi Manajemen & Pelayanan Desa Terintegrasi berbasis **Next.js (App
 
 > Desa: **Kasomalang Kulon, Kecamatan Kasomalang, Kabupaten Subang** — 3 dusun, 7 RW, 29 RT (Dusun 1: RW 1–2; Dusun 2: RW 3 & 6; Dusun 3: RW 4, 5, 7; rincian RT di `src/lib/wilayah.ts`). Identitas ini tampil di portal publik & kop surat, diatur lewat `.env`.
 
+## v9.1 (22 Des 2026) — UI laporan warga menyesuaikan tampilan RT
+
+Kartu laporan di backend RT/RW/Kadus sebelumnya memakai desain layar lebar
+admin desa di kolom HP sempit, jadi kejepit. Sekarang kartu menyesuaikan
+**lebar kolomnya** (container query): di RT/RW/Kadus satu kolom ala aplikasi
+HP (foto lebar penuh, detail berlabel bertumpuk, chip filter bisa digeser,
+tombol aksi besar, judul "Laporan Warga RT Saya" + ringkasan laporan baru),
+di admin desa tetap foto di samping detail. Laporan SELESAI/DITOLAK tidak
+lagi menampilkan tombol aksi (status final terkunci).
+
 ## v9 (22 Des 2026) — Tolak/Minta Perbaikan + edit admin + audit full terintegrasi
 
 - **Minta Perbaikan / Tolak surat warga**: di antrean surat admin ada tombol

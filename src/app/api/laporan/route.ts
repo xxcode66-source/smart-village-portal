@@ -22,7 +22,13 @@ export async function GET() {
     orderBy: { createdAt: "desc" },
     take: 100,
   });
-  return NextResponse.json({ laporan });
+  return NextResponse.json({
+    laporan,
+    role: sesi.tipe === "admin" ? sesi.role : "WARGA",
+    wilayah: sesi.tipe === "admin"
+      ? { dusun: sesi.wilayahDusun, rw: sesi.wilayahRw, rt: sesi.wilayahRt }
+      : null,
+  });
 }
 
 export async function POST(req: Request) {
