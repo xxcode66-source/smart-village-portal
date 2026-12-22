@@ -13,10 +13,14 @@ export default function DashboardWarga() {
   const [error, setError] = useState("");
   const [tab, setTab] = useState("beranda");
   const [pesan, setPesan] = useState("");
-  const [suratForm, setSuratForm] = useState({ jenisSurat: "Surat Keterangan Domisili", perihal: "", keperluan: "" });
+  // v8: form surat warga = form template yang sama seperti admin.
+  const [templateId, setTemplateId] = useState("domisili");
+  const [nilaiSurat, setNilaiSurat] = useState<Record<string, string>>({});
+  const [fotoKtp, setFotoKtp] = useState("");
+  const [fotoKk, setFotoKk] = useState("");
   const [ubahForm, setUbahForm] = useState({ field: "pekerjaan", nilai: "", alasan: "" });
   const [produkForm, setProdukForm] = useState({ namaProduk: "", kategori: "Makanan & Minuman", harga: "", satuan: "pcs", stok: "", deskripsi: "", noWa: "", gambarUrl: "" });
-  const [laporanForm, setLaporanForm] = useState({ kategori: "Infrastruktur", judul: "", isi: "", lokasi: "" });
+  const [laporanForm, setLaporanForm] = useState({ kategori: "Infrastruktur", judul: "", isi: "", lokasi: "", fotoGambar: "" });
   const [buktiForm, setBuktiForm] = useState<any>(null);
 
   async function muat() {
@@ -46,6 +50,16 @@ export default function DashboardWarga() {
   const p = data.penduduk;
   const totalTunggakan = data.kepemilikan.reduce((a: number, k: any) => a + k.sppt.tagihan.filter((t: any) => t.statusBayar === "BELUM_BAYAR").reduce((x: number, t: any) => x + t.nominalPajak, 0), 0);
   const suratBerjalan = data.surat.filter((s: any) => s.statusPengajuan !== "SELESAI").length;
+  const templateWarga = TEMPLATE_SURAT.filter((t) => t.untukWarga);
+  const tplSurat = templateWarga.find((t) => t.id === templateId) ?? templateWarga[0];
+  // Biodata dari akun warga sendiri jadi nilai awal field template.
+  const biodataAwal: Record<string, string> = {
+    nama: p.namaLengkap, nik: p.nik, tempatLahir: p.tempatLahir,
+    tanggalLahir: String(p.tanggalLahir ?? "").slice(0, 10),
+    jenisKelamin: p.jenisKelamin, agama: p.agama, pekerjaan: p.pekerjaan,
+    alamat: `${p.alamatLengkap}, ${p.dusun} RT ${p.rt}/RW ${p.rw}, Desa Kasomalang Kulon, Kecamatan Kasomalang, Kabupaten Subang`,
+  };
+  const nilaiField = (kunci: string) => nilaiSurat[kunci] ?? biodataAwal[kunci] ?? "";
   const setoranMenunggu = (data.setoran ?? []).filter((s: any) => s.status.startsWith("MENUNGGU")).length;
 
   return (
@@ -187,16 +201,90 @@ export default function DashboardWarga() {
           {tab === "surat" && (
             <div className="space-y-4">
               <Kartu>
-                <h2 className="font-extrabold text-emerald-950">Ajukan Permohonan Surat</h2>
-                <p className="mt-1 text-sm text-slate-500">Isi dari HP, pantau statusnya di bawah. Nomor surat terbit setelah diproses desa. Lihat contoh hasilnya di <Link href="/dokumen-contoh" className="font-bold text-teal-700 hover:underline">Contoh Dokumen</Link>.</p>
-                <form onSubmit={(e) => { e.preventDefault(); kirim(() => api("/api/surat", { method: "POST", body: JSON.stringify(suratForm) }), "Permohonan surat terkirim. Pantau statusnya di riwayat bawah."); setSuratForm({ ...suratForm, perihal: "", keperluan: "" }); }} className="mt-3 grid gap-3">
+                <h2 className="font-extrabold text-emerald-950">✉️ Ajukan Surat</h2>
+                <p className="mt-1 text-sm text-slate-500">
+                  Formnya <strong>sama seperti form template di admin</strong> — pilih jenis surat, isi sendiri field-nya
+                  (biodata Anda sudah terisi otomatis, tinggal periksa), lalu <strong>wajib upload foto KTP + foto KK</strong>.
+                  Berlaku untuk semua surat, termasuk Keterangan Tanah. Nomor surat terbit setelah diproses desa.
+                </p>
+                <form className="mt-4 grid gap-3" onSubmit={(e) => {
+                  e.preventDefault();
+                  const nilai = Object.fromEntries(tplSurat.fields.map((fld) => [fld.kunci, nilaiField(fld.kunci).trim()]));
+                  const kurang = tplSurat.fields.filter((fld) => fld.wajib && !nilai[fld.kunci]);
+                  if (kurang.length) { setPesan(`Field wajib belum diisi: ${kurang.map((k) => k.label).join(", ")}.`); return; }
+                  if (!fotoKtp || !fotoKk) { setPesan("Foto KTP dan foto KK wajib diupload dulu sebelum kirim."); return; }
+                  kirim(() => api("/api/surat", {
+                    method: "POST",
+                    body: JSON.stringify({
+                      jenisSurat: tplSurat.nama, kodeKlasifikasi: tplSurat.kodeKlasifikasi,
+                      perihal: `${tplSurat.nama} a.n. ${p.namaLengkap}`,
+                      keperluan: nilai.keperluan ?? "",
+                      template: { templateId: tplSurat.id, nilai, tanggalSurat: new Date().toISOString().slice(0, 10) },
+                      fotoKtp, fotoKk,
+                    }),
+                  }), `Permohonan ${tplSurat.nama} terkirim beserta foto KTP & KK. Pantau statusnya di riwayat bawah.`);
+                  setNilaiSurat({}); setFotoKtp(""); setFotoKk("");
+                }}>
                   <div><label className="label">Jenis Surat</label>
-                    <select className="input" value={suratForm.jenisSurat} onChange={(e) => setSuratForm({ ...suratForm, jenisSurat: e.target.value })}>
-                      {[...TEMPLATE_SURAT.filter((t) => t.untukWarga).map((t) => t.nama), "Lainnya"].map((j) => <option key={j}>{j}</option>)}
-                    </select></div>
-                  <div><label className="label">Perihal</label><input className="input" placeholder="mis. Keterangan domisili untuk melamar kerja" value={suratForm.perihal} onChange={(e) => setSuratForm({ ...suratForm, perihal: e.target.value })} required /></div>
-                  <div><label className="label">Keperluan</label><input className="input" placeholder="Untuk keperluan apa" value={suratForm.keperluan} onChange={(e) => setSuratForm({ ...suratForm, keperluan: e.target.value })} /></div>
-                  <button className="btn">Kirim Permohonan</button>
+                    <select className="input" value={tplSurat.id} onChange={(e) => { setTemplateId(e.target.value); setNilaiSurat({}); }}>
+                      {templateWarga.map((t) => <option key={t.id} value={t.id}>{t.ikon} {t.nama}</option>)}
+                    </select>
+                    <p className="mt-1 text-xs text-slate-500">{tplSurat.deskripsi} Ditandatangani {tplSurat.penandatangan}.</p>
+                  </div>
+
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {tplSurat.fields.map((fld) => (
+                      <div key={fld.kunci} className={fld.tipe === "textarea" ? "sm:col-span-2" : ""}>
+                        <label className="label">{fld.label}{fld.wajib ? " *" : ""}</label>
+                        {fld.tipe === "textarea" ? (
+                          <textarea className="input" rows={3} placeholder={fld.placeholder} value={nilaiField(fld.kunci)}
+                            onChange={(e) => setNilaiSurat({ ...nilaiSurat, [fld.kunci]: e.target.value })} />
+                        ) : fld.tipe === "pilihan" ? (
+                          <select className="input" value={nilaiField(fld.kunci)}
+                            onChange={(e) => setNilaiSurat({ ...nilaiSurat, [fld.kunci]: e.target.value })}>
+                            <option value="">— pilih —</option>
+                            {fld.pilihan?.map((o) => <option key={o}>{o}</option>)}
+                          </select>
+                        ) : (
+                          <input className="input" type={fld.tipe === "tanggal" ? "date" : fld.tipe === "angka" ? "number" : "text"}
+                            placeholder={fld.placeholder} value={nilaiField(fld.kunci)}
+                            onChange={(e) => setNilaiSurat({ ...nilaiSurat, [fld.kunci]: e.target.value })} />
+                        )}
+                        {fld.bantuan && <p className="mt-1 text-xs text-slate-500">{fld.bantuan}</p>}
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4">
+                    <p className="text-sm font-extrabold text-amber-950">📎 Lampiran wajib: foto KTP + foto KK</p>
+                    <p className="mt-0.5 text-xs text-amber-800">Untuk verifikasi perangkat desa. Foto hanya dilihat perangkat desa, tidak tampil di portal publik.</p>
+                    <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                      {([["Foto KTP", fotoKtp, setFotoKtp], ["Foto KK", fotoKk, setFotoKk]] as const).map(([label, foto, setFoto]) => (
+                        <div key={label}>
+                          <label className={`flex cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl border-2 border-dashed px-3 py-4 text-center text-sm font-bold transition active:scale-[0.98] ${foto ? "border-teal-500 bg-teal-50 text-teal-800" : "border-amber-300 bg-white text-slate-600"}`}>
+                            <span className="text-2xl" aria-hidden>{foto ? "✅" : "📷"}</span>
+                            {foto ? `${label} terupload — ketuk untuk ganti` : `Upload ${label} *`}
+                            <input type="file" accept="image/*" capture="environment" className="hidden"
+                              onChange={async (e) => {
+                                const file = e.target.files?.[0]; e.target.value = "";
+                                if (file) { try { setFoto(await fotoKeDataUrl(file, 1200, 0.75)); } catch { setPesan(`Foto ${label} gagal diproses, coba foto lain.`); } }
+                              }} />
+                          </label>
+                          {foto && (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img src={foto} alt={`Pratinjau ${label}`} className="mt-2 h-36 w-full rounded-xl border border-slate-200 object-cover" />
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                    <p className="mt-2 text-xs font-semibold text-amber-900">
+                      {fotoKtp && fotoKk ? "✅ KTP + KK lengkap, siap kirim." : `Belum lengkap: ${[!fotoKtp && "foto KTP", !fotoKk && "foto KK"].filter(Boolean).join(" dan ")} masih kosong.`}
+                    </p>
+                  </div>
+
+                  <button className="btn !py-3.5" disabled={!fotoKtp || !fotoKk}>
+                    {fotoKtp && fotoKk ? `Kirim Permohonan ${tplSurat.nama}` : "Upload KTP + KK dulu untuk mengirim"}
+                  </button>
                 </form>
               </Kartu>
               <Kartu>
@@ -205,7 +293,10 @@ export default function DashboardWarga() {
                   <ul className="divide-y divide-slate-100 text-sm">
                     {data.surat.map((s: any) => (
                       <li key={s.id} className="flex items-center justify-between gap-3 py-2.5">
-                        <span><strong>{s.jenisSurat}</strong><span className="block text-slate-500">{s.nomorSurat ?? "Nomor terbit setelah diproses"} · {tanggal(s.createdAt)}</span></span>
+                        <span><strong>{s.jenisSurat}</strong>
+                          <span className="block text-slate-500">{s.nomorSurat ?? "Nomor terbit setelah diproses"} · {tanggal(s.createdAt)}</span>
+                          {(s.adaFotoKtp || s.adaFotoKk) && <span className="mt-0.5 block text-xs font-semibold text-teal-700">📎 Lampiran KTP{s.adaFotoKk ? " + KK" : ""} diterima desa</span>}
+                        </span>
                         <StatusBadge status={s.statusPengajuan} />
                       </li>
                     ))}
@@ -273,8 +364,8 @@ export default function DashboardWarga() {
                 <p className="mt-1 text-sm text-slate-500">Lampu jalan mati, jalan rusak, drainase, keamanan, layanan — sampaikan di sini, tanggapan desa terlihat di riwayat bawah.</p>
                 <form className="mt-3 grid gap-3" onSubmit={(e) => {
                   e.preventDefault();
-                  kirim(() => api("/api/laporan", { method: "POST", body: JSON.stringify(laporanForm) }), "Laporan terkirim ke perangkat desa.");
-                  setLaporanForm({ ...laporanForm, judul: "", isi: "", lokasi: "" });
+                  kirim(() => api("/api/laporan", { method: "POST", body: JSON.stringify({ ...laporanForm, fotoGambar: laporanForm.fotoGambar || null }) }), "Laporan terkirim ke perangkat desa.");
+                  setLaporanForm({ ...laporanForm, judul: "", isi: "", lokasi: "", fotoGambar: "" });
                 }}>
                   <div><label className="label">Kategori</label>
                     <select className="input" value={laporanForm.kategori} onChange={(e) => setLaporanForm({ ...laporanForm, kategori: e.target.value })}>
@@ -283,7 +374,27 @@ export default function DashboardWarga() {
                   <div><label className="label">Judul Laporan</label><input className="input" required placeholder="mis. Lampu jalan mati di dekat pos ronda" value={laporanForm.judul} onChange={(e) => setLaporanForm({ ...laporanForm, judul: e.target.value })} /></div>
                   <div><label className="label">Isi Laporan</label><textarea className="input" rows={4} required value={laporanForm.isi} onChange={(e) => setLaporanForm({ ...laporanForm, isi: e.target.value })} /></div>
                   <div><label className="label">Lokasi</label><input className="input" placeholder={`mis. ${p.dusun} RT ${p.rt}/RW ${p.rw}, dekat…`} value={laporanForm.lokasi} onChange={(e) => setLaporanForm({ ...laporanForm, lokasi: e.target.value })} /></div>
-                  <button className="btn">Kirim Laporan</button>
+                  <div>
+                    <label className="label">Foto Kejadian <span className="font-normal text-slate-400">(opsional — boleh tanpa foto)</span></label>
+                    <label className={`flex cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl border-2 border-dashed px-3 py-4 text-center text-sm font-bold transition active:scale-[0.98] ${laporanForm.fotoGambar ? "border-teal-500 bg-teal-50 text-teal-800" : "border-slate-300 bg-slate-50 text-slate-600"}`}>
+                      <span className="text-2xl" aria-hidden>{laporanForm.fotoGambar ? "✅" : "📷"}</span>
+                      {laporanForm.fotoGambar ? "Foto terlampir — ketuk untuk ganti" : "Ambil / Pilih Foto (opsional)"}
+                      <input type="file" accept="image/*" capture="environment" className="hidden"
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0]; e.target.value = "";
+                          if (file) { try { const url = await fotoKeDataUrl(file); setLaporanForm((f) => ({ ...f, fotoGambar: url })); } catch { setPesan("Foto gagal diproses, laporan tetap bisa dikirim tanpa foto."); } }
+                        }} />
+                    </label>
+                    {laporanForm.fotoGambar && (
+                      <>
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={laporanForm.fotoGambar} alt="Pratinjau foto laporan" className="mt-2 h-44 w-full rounded-xl border border-slate-200 object-cover" />
+                        <button type="button" className="mt-1.5 text-xs font-bold text-red-600 hover:underline"
+                          onClick={() => setLaporanForm({ ...laporanForm, fotoGambar: "" })}>Hapus foto (kirim tanpa foto)</button>
+                      </>
+                    )}
+                  </div>
+                  <button className="btn !py-3.5">Kirim Laporan</button>
                 </form>
               </Kartu>
               <Kartu>
@@ -295,7 +406,12 @@ export default function DashboardWarga() {
                         <div className="flex items-center justify-between gap-2">
                           <strong>{l.judul}</strong><StatusBadge status={l.status} />
                         </div>
-                        <p className="mt-0.5 text-xs text-slate-400">{l.kategori} · {tanggal(l.createdAt)}{l.lokasi ? ` · ${l.lokasi}` : ""}</p>
+                        <p className="mt-0.5 text-xs text-slate-400">{l.kategori} · {tanggal(l.createdAt)}{l.lokasi ? ` · 📍 ${l.lokasi}` : ""}</p>
+                        {l.fotoGambar && (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={l.fotoGambar} alt={`Foto laporan: ${l.judul}`} className="mt-2 h-36 w-full rounded-xl border border-slate-200 object-cover" />
+                        )}
+                        <p className="mt-1.5 text-sm text-slate-600">{l.isi}</p>
                         {l.tanggapan && <p className="mt-1.5 rounded-lg bg-teal-50 p-2.5 text-teal-900">Tanggapan desa: {l.tanggapan}</p>}
                       </li>
                     ))}

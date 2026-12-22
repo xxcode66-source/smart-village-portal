@@ -2,6 +2,16 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { ambilSesi, wajibAdmin } from "@/lib/auth";
 import { filterWilayah, dalamWilayah, catatLog } from "@/lib/rbac";
+import { templateById, PEJABAT } from "@/lib/template-surat";
+
+/** Foto KTP/KK privat: RT & warga hanya menerima penanda ada/tidak, bukan fotonya. */
+function tanpaFoto(surat: Record<string, unknown>) {
+  const { fotoKtp, fotoKk, ...sisa } = surat;
+  return { ...sisa, adaFotoKtp: Boolean(fotoKtp), adaFotoKk: Boolean(fotoKk) };
+}
+function fotoValid(v: unknown) {
+  return typeof v === "string" && v.startsWith("data:image/") && v.length <= 900_000;
+}
 
 const ROMAWI = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"];
 
@@ -28,7 +38,9 @@ export async function GET() {
     orderBy: { createdAt: "desc" },
     take: 100,
   });
-  return NextResponse.json({ surat, role: admin.role, wilayah });
+  // RT hanya riwayat: foto KTP/KK warga tidak ikut terkirim ke backend RT.
+  const tampil = admin.role === "RT" ? surat.map((x) => tanpaFoto(x as unknown as Record<string, unknown>)) : surat;
+  return NextResponse.json({ surat: tampil, role: admin.role, wilayah });
 }
 
 // POST: admin membuat surat (nomor langsung terbit) ATAU warga mengajukan (tanpa nomor).
@@ -56,14 +68,37 @@ export async function POST(req: Request) {
   } : null;
 
   if (sesi.tipe === "warga") {
+    // v8: SEMUA surat warga (termasuk Keterangan Tanah) memakai form template
+    // yang sama seperti admin, diisi warga sendiri, WAJIB foto KTP + KK.
+    const tpl = template ? templateById(template.templateId) : undefined;
+    if (!tpl || !tpl.untukWarga)
+      return NextResponse.json({ error: "Pilih jenis surat dari daftar template, lalu isi formnya seperti di admin." }, { status: 400 });
+    const kurang = tpl.fields.filter((fld) => fld.wajib && !(template!.nilai[fld.kunci] ?? "").trim());
+    if (kurang.length)
+      return NextResponse.json({ error: `Field wajib belum diisi: ${kurang.map((k) => k.label).join(", ")}.` }, { status: 400 });
+    if (!fotoValid(body.fotoKtp) || !fotoValid(body.fotoKk))
+      return NextResponse.json({ error: "Foto KTP dan foto KK wajib diupload untuk semua pengajuan surat warga." }, { status: 400 });
     const surat = await prisma.suratKeluar.create({
       data: {
-        kodeKlasifikasi: kode, jenisSurat, nikPemohon: sesi.nik, perihal,
-        isiSuratJson: { keperluan: String(body.keperluan ?? ""), catatan: String(body.catatan ?? ""), ...(template ? { template } : {}) },
+        kodeKlasifikasi: tpl.kodeKlasifikasi, jenisSurat: tpl.nama, nikPemohon: sesi.nik,
+        perihal: perihal || tpl.nama,
+        isiSuratJson: {
+          keperluan: String(body.keperluan ?? template!.nilai.keperluan ?? ""),
+          catatan: String(body.catatan ?? ""),
+          template: {
+            ...template!,
+            penandatangan: {
+              jabatan: tpl.penandatangan,
+              nama: tpl.penandatangan === "Kepala Desa" ? PEJABAT.kepalaDesa : PEJABAT.sekretarisDesa,
+            },
+            tanggalSurat: template!.tanggalSurat || new Date().toISOString().slice(0, 10),
+          },
+        },
+        fotoKtp: String(body.fotoKtp), fotoKk: String(body.fotoKk),
         statusPengajuan: "DIAJUKAN_WARGA",
       },
     });
-    return NextResponse.json({ ok: true, surat });
+    return NextResponse.json({ ok: true, surat: tanpaFoto(surat as unknown as Record<string, unknown>) });
   }
 
   if (sesi.role === "RT") return NextResponse.json({ error: "Backend RT hanya melihat riwayat surat warganya — penerbitan surat oleh perangkat desa." }, { status: 403 });

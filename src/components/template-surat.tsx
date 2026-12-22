@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import { Kartu } from "@/components/ui";
 import { tanggal } from "@/lib/format";
 import {
-  TEMPLATE_SURAT, KOP_SURAT, LAMBANG, PEJABAT, isiPlaceholder, judulSurat,
+  TEMPLATE_SURAT, LAMBANG, PEJABAT, isiPlaceholder, judulSurat,
   type TemplateSurat,
 } from "@/lib/template-surat";
 
@@ -44,23 +44,21 @@ export function PreviewSurat({
   const tgl = tanggalSurat ? tanggal(new Date(tanggalSurat)) : tanggal(new Date());
   return (
     <div className="card print-area !p-8 sm:!p-10">
-      {/* Kop: SATU lambang di header mengikuti penandatangan —
-          Kepala Desa = Garuda, Sekretaris Desa = Benteng Pancasila. */}
-      <div className="flex items-center gap-3 border-b-4 border-double border-slate-800 pb-3 sm:gap-5">
+      {/* Kop (format Bos 22 Des 2026): lambang SATU, paling atas, pas di
+          tengah kertas; di bawahnya jabatan + kecamatan + kabupaten rata
+          tengah. Kepala Desa = Garuda, Sekretaris Desa = Benteng Pancasila. */}
+      <div className="border-b-4 border-double border-slate-800 pb-3 text-center">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={penandatangan.jabatan === "Sekretaris Desa" ? LAMBANG.bentengPancasila : LAMBANG.garuda}
           alt={penandatangan.jabatan === "Sekretaris Desa" ? "Lambang Benteng Pancasila Kabupaten Subang" : "Lambang Garuda Pancasila"}
-          className="h-16 w-16 shrink-0 object-contain [print-color-adjust:exact] sm:h-20 sm:w-20"
+          className="mx-auto h-20 w-20 object-contain [print-color-adjust:exact] sm:h-24 sm:w-24"
         />
-        <div className="min-w-0 flex-1 text-center">
-          <p className="text-sm font-semibold tracking-wide uppercase">{KOP_SURAT.pemerintah}</p>
-          <p className="text-sm uppercase">{KOP_SURAT.kecamatan}</p>
-          <p className="text-xl font-extrabold uppercase">{KOP_SURAT.desa}</p>
-          <p className="text-xs text-slate-600">Alamat: {KOP_SURAT.alamat}</p>
-        </div>
-        {/* Penyeimbang supaya teks kop tetap di tengah */}
-        <span aria-hidden className="w-16 shrink-0 sm:w-20" />
+        <p className="mt-2 text-lg font-extrabold tracking-wide uppercase sm:text-xl">
+          {penandatangan.jabatan === "Sekretaris Desa" ? "Sekretaris Desa Kasomalang Kulon" : "Kepala Desa Kasomalang Kulon"}
+        </p>
+        <p className="text-base font-bold tracking-wide uppercase">Kecamatan Kasomalang</p>
+        <p className="text-base font-bold tracking-wide uppercase">Kabupaten Subang</p>
       </div>
       <h2 className="mt-6 text-center font-extrabold underline">{judulSurat(template, nilai).toUpperCase()}</h2>
       <p className="text-center text-sm">

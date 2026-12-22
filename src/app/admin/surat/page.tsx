@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
-import { ShellAdmin, Kartu, Loading, ErrorBox, StatusBadge, api } from "@/components/ui";
-import { tanggal, NAMA_DESA, KECAMATAN, KABUPATEN } from "@/lib/format";
+import { ShellAdmin, Kartu, Loading, ErrorBox, StatusBadge, ModalGambarZoom, api } from "@/components/ui";
+import { tanggal, NAMA_DESA } from "@/lib/format";
 import { FormTemplateSurat, PreviewSurat, type PayloadTemplate } from "@/components/template-surat";
 import { templateById } from "@/lib/template-surat";
 
@@ -20,6 +20,7 @@ export default function SuratPage() {
   const [pemohon, setPemohon] = useState<any>(null);
   const [preview, setPreview] = useState<any>(null);
   const [tab, setTab] = useState<"template" | "manual">("template");
+  const [lampiranZoom, setLampiranZoom] = useState<any>(null);
 
   async function terbitkanTemplate(p: PayloadTemplate) {
     const kirim = (nikPemohon: string) => api<any>("/api/surat", {
@@ -121,15 +122,12 @@ export default function SuratPage() {
 
       {preview && !preview.isiSuratJson?.template && (
         <div className="card print-area mb-6">
-          <div className="flex items-center gap-3 border-b-4 border-double border-slate-800 pb-3 sm:gap-5">
+          <div className="border-b-4 border-double border-slate-800 pb-3 text-center">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/lambang/garuda-pancasila.jpg" alt="Lambang Garuda Pancasila" className="h-16 w-16 shrink-0 object-contain [print-color-adjust:exact] sm:h-20 sm:w-20" />
-            <div className="min-w-0 flex-1 text-center">
-              <p className="text-sm font-semibold tracking-wide uppercase">Pemerintah {KABUPATEN}</p>
-              <p className="text-sm uppercase">{KECAMATAN}</p>
-              <p className="text-xl font-extrabold uppercase">{NAMA_DESA}</p>
-            </div>
-            <span aria-hidden className="w-16 shrink-0 sm:w-20" />
+            <img src="/lambang/garuda-pancasila.jpg" alt="Lambang Garuda Pancasila" className="mx-auto h-20 w-20 object-contain [print-color-adjust:exact] sm:h-24 sm:w-24" />
+            <p className="mt-2 text-lg font-extrabold tracking-wide uppercase sm:text-xl">Kepala Desa Kasomalang Kulon</p>
+            <p className="text-base font-bold tracking-wide uppercase">Kecamatan Kasomalang</p>
+            <p className="text-base font-bold tracking-wide uppercase">Kabupaten Subang</p>
           </div>
           <h2 className="mt-6 text-center font-extrabold underline">{preview.jenisSurat.toUpperCase()}</h2>
           <p className="text-center text-sm">Nomor: {preview.nomorSurat ?? "-"}</p>
@@ -189,6 +187,17 @@ export default function SuratPage() {
                       <span><strong>{s.jenisSurat}</strong><span className="block text-slate-500">{s.nomorSurat ?? "belum bernomor"} · {s.pemohon ? `${s.pemohon.namaLengkap} (${s.pemohon.nik})` : "SK umum"} · {tanggal(s.createdAt)}</span></span>
                       <StatusBadge status={s.statusPengajuan} />
                     </div>
+                    {(s.fotoKtp || s.fotoKk) && (
+                      <div className="mt-2.5 flex flex-wrap gap-2">
+                        {[["Foto KTP", s.fotoKtp], ["Foto KK", s.fotoKk]].filter(([, src]) => src).map(([label, src]) => (
+                          <button key={label} type="button" onClick={() => setLampiranZoom({ src, judul: `${label} — ${s.jenisSurat}` })}
+                            className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 p-1.5 pr-3 text-xs font-bold text-teal-800 transition active:scale-95">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img src={src} alt={label} className="h-10 w-14 rounded-lg object-cover" /> {label} · zoom
+                          </button>
+                        ))}
+                      </div>
+                    )}
                     <div className="mt-2 flex gap-2">
                       {s.statusPengajuan === "DIAJUKAN_WARGA" && <button className="btn-ghost !px-3 !py-1.5 text-xs" onClick={() => proses(s.id, "DIPROSES")}>Proses</button>}
                       {s.statusPengajuan !== "SELESAI" && <button className="btn !px-3 !py-1.5 text-xs" onClick={() => proses(s.id, "SELESAI")}>Selesaikan + Nomor</button>}
@@ -224,6 +233,11 @@ export default function SuratPage() {
             ))}
           </Kartu>
         </div>
+      )}
+      {lampiranZoom && (
+        <ModalGambarZoom src={lampiranZoom.src} judul={lampiranZoom.judul}
+          keterangan="Lampiran verifikasi pengajuan warga — hanya perangkat desa, jangan disebar."
+          onClose={() => setLampiranZoom(null)} />
       )}
     </ShellAdmin>
   );

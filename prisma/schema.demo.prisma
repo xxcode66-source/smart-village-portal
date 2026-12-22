@@ -161,6 +161,10 @@ model SuratKeluar {
   pemohon         Penduduk?   @relation(fields: [nikPemohon], references: [nik])
   perihal         String
   isiSuratJson    Json        @map("isi_surat_json")
+  // Lampiran wajib pengajuan warga (v8): foto KTP + KK (data URL terkompres).
+  // Privat: hanya perangkat desa non-RT yang menerima fotonya lewat API.
+  fotoKtp         String?     @map("foto_ktp")
+  fotoKk          String?     @map("foto_kk")
   statusPengajuan String @default("DRAFT") @map("status_pengajuan")
   createdBy       Int?        @map("created_by")
   pembuat         User?       @relation("PembuatSurat", fields: [createdBy], references: [id])
@@ -339,6 +343,8 @@ model LaporanWarga {
   judul       String
   isi         String
   lokasi      String?
+  // Foto kejadian opsional (v8, data URL terkompres dari HP warga).
+  fotoGambar  String?       @map("foto_gambar")
   status      String @default("BARU")
   tanggapan   String?
   createdAt   DateTime      @default(now()) @map("created_at")

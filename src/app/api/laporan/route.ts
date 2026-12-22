@@ -30,12 +30,16 @@ export async function POST(req: Request) {
   if (!sesi || sesi.tipe !== "warga") return NextResponse.json({ error: "Login warga dulu." }, { status: 401 });
   const b = await req.json().catch(() => ({}));
   if (!b.judul || !b.isi) return NextResponse.json({ error: "Judul dan isi laporan wajib." }, { status: 400 });
+  // Foto kejadian OPSIONAL (v8): boleh kosong, kalau ada harus gambar terkompres.
+  const foto = b.fotoGambar ? String(b.fotoGambar) : null;
+  if (foto && (!foto.startsWith("data:image/") || foto.length > 900_000))
+    return NextResponse.json({ error: "Foto laporan harus gambar dan tidak terlalu besar (maks ±650 KB setelah kompres)." }, { status: 400 });
   const laporan = await prisma.laporanWarga.create({
     data: {
       nikPelapor: sesi.nik, namaPelapor: sesi.nama,
       kategori: String(b.kategori || "Umum").slice(0, 60),
       judul: String(b.judul).slice(0, 200), isi: String(b.isi).slice(0, 3000),
-      lokasi: b.lokasi ? String(b.lokasi).slice(0, 200) : null, status: "BARU",
+      lokasi: b.lokasi ? String(b.lokasi).slice(0, 200) : null, fotoGambar: foto, status: "BARU",
     },
   });
   return NextResponse.json({ ok: true, laporan });

@@ -22,5 +22,8 @@ export async function GET() {
     prisma.beritaDesa.findMany({ where: { isPublik: true }, orderBy: { createdAt: "desc" }, take: 5, select: { id: true, judul: true, kategori: true, ringkasan: true, createdAt: true } }),
     prisma.jadwalDesa.findMany({ where: { isPublik: true, tanggalMulai: { gte: new Date(Date.now() - 864e5) } }, orderBy: { tanggalMulai: "asc" }, take: 5 }),
   ]);
-  return NextResponse.json({ penduduk, anggotaKk, bansos, kepemilikan, surat, pengajuan, setoran, produkSaya, laporanSaya, berita, jadwal });
+  // Foto KTP/KK tidak dikirim balik ke HP warga (hemat data + privat);
+  // cukup penanda lampirannya sudah diterima desa.
+  const suratTampil = surat.map(({ fotoKtp, fotoKk, ...sisa }) => ({ ...sisa, adaFotoKtp: Boolean(fotoKtp), adaFotoKk: Boolean(fotoKk) }));
+  return NextResponse.json({ penduduk, anggotaKk, bansos, kepemilikan, surat: suratTampil, pengajuan, setoran, produkSaya, laporanSaya, berita, jadwal });
 }

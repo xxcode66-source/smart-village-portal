@@ -21,7 +21,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ nik: st
     prisma.pengajuanPerubahanData.findMany({ where: { nik }, orderBy: { createdAt: "desc" } }),
     prisma.riwayatPenduduk.findMany({ where: { nik }, orderBy: { createdAt: "desc" } }),
   ]);
-  return NextResponse.json({ penduduk, anggotaKk, bansos, kepemilikan, surat, pengajuan, riwayat });
+  const suratTampil = surat.map(({ fotoKtp, fotoKk, ...sisa }) => ({ ...sisa, adaFotoKtp: Boolean(fotoKtp), adaFotoKk: Boolean(fotoKk) }));
+  return NextResponse.json({ penduduk, anggotaKk, bansos, kepemilikan, surat: suratTampil, pengajuan, riwayat });
 }
 
 // v3 — Tandai penduduk PINDAH / MENINGGAL / AKTIF_KEMBALI.

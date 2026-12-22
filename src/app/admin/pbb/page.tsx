@@ -221,61 +221,107 @@ export default function PbbPage() {
         </div>
         {!setoran && !error && <Loading />}
         {setoran && daftarSetoran.length === 0 && <Kartu><p className="text-sm text-slate-500">Tidak ada setoran pada filter ini.</p></Kartu>}
-        <div className="space-y-3">
+        <div className="space-y-4">
           {daftarSetoran.map((s: any) => (
-            <Kartu key={s.id}>
-              <div className="flex flex-wrap gap-4">
+            <article key={s.id} className={`overflow-hidden rounded-3xl border bg-white shadow-sm ${s.status === "MENUNGGU_DESA" ? "border-amber-300 ring-1 ring-amber-200" : s.status === "MENUNGGU_RT" ? "border-sky-200 ring-1 ring-sky-100" : "border-slate-200"}`}>
+              {/* Kepala kartu: siapa + status + nominal besar */}
+              <header className={`flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-4 ${s.status === "MENUNGGU_DESA" ? "bg-amber-50" : s.status === "MENUNGGU_RT" ? "bg-sky-50" : "bg-slate-50"}`}>
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-teal-700 text-lg font-extrabold text-white" aria-hidden>
+                  {String(s.namaPembayar ?? "?").trim().charAt(0).toUpperCase()}
+                </div>
+                <div className="min-w-44 flex-1">
+                  <h3 className="text-lg leading-tight font-extrabold text-emerald-950">{s.namaPembayar}</h3>
+                  <p className="mt-0.5 text-xs font-semibold text-slate-500">
+                    {s.sumber === "RT" ? "Dikirim Ketua RT" : "Dikirim warga sendiri"} · {tanggalWaktu(s.createdAt)}
+                  </p>
+                </div>
+                <div className="flex flex-col items-end gap-1">
+                  <StatusBadge status={s.status} />
+                  <p className="text-xl leading-none font-extrabold text-teal-800">{rupiah(s.nominal)}</p>
+                  <p className="text-[11px] font-bold tracking-wide text-slate-400 uppercase">PBB tahun {s.tahun}</p>
+                </div>
+              </header>
+
+              <div className="flex flex-col gap-4 px-5 py-4 sm:flex-row">
+                {/* Foto bukti */}
                 {s.buktiGambar ? (
-                  <button type="button" onClick={() => setBuktiZoom(s)} title="Klik untuk zoom bukti" className="shrink-0 transition active:scale-95">
+                  <button type="button" onClick={() => setBuktiZoom(s)} title="Ketuk untuk zoom bukti"
+                    className="group relative shrink-0 self-start overflow-hidden rounded-2xl border border-slate-200 transition active:scale-[0.98]">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={s.buktiGambar} alt={`Bukti bayar ${s.namaPembayar}`} className="h-28 w-28 rounded-xl border border-slate-200 object-cover" />
-                    <span className="mt-1 block text-center text-[11px] font-bold text-teal-700">🔍 Zoom bukti</span>
+                    <img src={s.buktiGambar} alt={`Bukti bayar ${s.namaPembayar}`} className="h-36 w-full object-cover sm:w-36" />
+                    <span className="absolute inset-x-0 bottom-0 bg-black/55 py-1 text-center text-[11px] font-bold text-white">🔍 Ketuk untuk zoom</span>
                   </button>
                 ) : (
-                  <div className="flex h-28 w-28 shrink-0 flex-col items-center justify-center rounded-xl bg-slate-100 text-center text-xs text-slate-400">
-                    <span className="text-2xl" aria-hidden>🧾</span>Tanpa foto bukti
+                  <div className="flex h-36 w-full shrink-0 flex-col items-center justify-center gap-1 rounded-2xl border border-dashed border-slate-300 bg-slate-50 text-center text-xs font-semibold text-slate-400 sm:w-36">
+                    <span className="text-3xl" aria-hidden>🧾</span>
+                    Tanpa foto bukti
+                    <span className="px-2 font-normal">cek uang fisiknya sebelum approve</span>
                   </div>
                 )}
-                <div className="min-w-60 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="font-extrabold text-emerald-950">{s.namaPembayar}</h3>
-                    <StatusBadge status={s.status} />
-                    <span className="badge bg-slate-100 text-slate-600">{s.sumber === "RT" ? "Dikirim RT" : "Dikirim warga"}</span>
-                  </div>
-                  <p className="mt-1 text-sm text-slate-600">
-                    NIK <span className="font-mono">{s.nikPembayar}</span> · NOP <span className="font-mono">{s.nop}</span> · Tahun {s.tahun} · <strong>{rupiah(s.nominal)}</strong>
-                  </p>
-                  <p className="text-xs text-slate-400">
-                    {s.namaWpSppt ? `WP di SPPT: ${s.namaWpSppt} · ` : ""}{s.wilayahSppt ? `${s.wilayahSppt.dusun} RT ${s.wilayahSppt.rt}/RW ${s.wilayahSppt.rw} · ` : ""}
-                    Diajukan {s.diajukanOleh} · {tanggalWaktu(s.createdAt)}
-                  </p>
-                  {s.keterangan && <p className="mt-1 text-sm text-slate-500">“{s.keterangan}”</p>}
-                  {s.status === "DITOLAK" && s.catatanPenolakan && <p className="mt-1 rounded-lg bg-red-50 p-2 text-sm text-red-700">Alasan ditolak: {s.catatanPenolakan}</p>}
-                  {s.status === "DISETUJUI" && <p className="mt-1 text-sm font-semibold text-emerald-700">✅ Diverifikasi {s.verifikatorDesa} — tagihan LUNAS.</p>}
 
-                  {s.status === "MENUNGGU_RT" && (
-                    <div className="mt-3 flex flex-wrap gap-2">
-                      <button className="btn !px-3.5 !py-2 text-xs" onClick={() => aksiSetoran(s, "approve-rt")}>✅ RT: Uang Sudah Saya Terima, Setujui</button>
-                      <button className="btn-merah !px-3.5 !py-2 text-xs" onClick={() => aksiSetoran(s, "reject-rt")}>Tolak (uang/bukti tidak cocok)</button>
+                {/* Detail berlabel, bukan sebaris titik-titik */}
+                <dl className="grid min-w-0 flex-1 grid-cols-2 gap-x-4 gap-y-3 text-sm lg:grid-cols-3">
+                  {[
+                    ["NIK Pembayar", s.nikPembayar, true],
+                    ["NOP (PBB ID)", s.nop, true],
+                    ["Tahun Pajak", String(s.tahun), false],
+                    ["WP di SPPT", s.namaWpSppt ?? "—", false],
+                    ["Wilayah SPPT", s.wilayahSppt ? `${s.wilayahSppt.dusun} RT ${s.wilayahSppt.rt}/RW ${s.wilayahSppt.rw}` : "—", false],
+                    ["Diajukan Oleh", s.diajukanOleh, false],
+                  ].map(([label, nilai, mono]) => (
+                    <div key={label as string} className="min-w-0">
+                      <dt className="text-[11px] font-bold tracking-wide text-slate-400 uppercase">{label}</dt>
+                      <dd className={`mt-0.5 truncate font-semibold text-slate-800 ${mono ? "font-mono text-[13px]" : ""}`} title={String(nilai)}>{nilai}</dd>
                     </div>
-                  )}
-                  {s.status === "MENUNGGU_DESA" && (
-                    pihakDesa ? (
-                      <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-                        <input className="input flex-1 !py-2" placeholder="Alasan bila ditolak (wajib untuk reject)…"
-                          value={catatan[s.id] ?? ""} onChange={(e) => setCatatan({ ...catatan, [s.id]: e.target.value })} />
-                        <div className="flex shrink-0 gap-2">
-                          <button className="btn !px-3.5 !py-2 text-xs" onClick={() => aksiSetoran(s, "approve-desa")}>✅ Desa: Uang Diterima, Approve → LUNAS</button>
-                          <button className="btn-merah !px-3.5 !py-2 text-xs" onClick={() => aksiSetoran(s, "reject-desa")}>Reject</button>
-                        </div>
-                      </div>
-                    ) : (
-                      <p className="mt-2 text-sm font-semibold text-amber-700">⏳ Menunggu RT menyetor uang ke desa &amp; verifikasi pihak desa.</p>
-                    )
-                  )}
-                </div>
+                  ))}
+                </dl>
               </div>
-            </Kartu>
+
+              {s.keterangan && (
+                <blockquote className="mx-5 mb-4 rounded-2xl border-l-4 border-teal-500 bg-teal-50/70 px-4 py-3 text-sm text-teal-950">
+                  <span className="mb-0.5 block text-[11px] font-bold tracking-wide text-teal-700 uppercase">Catatan pengirim</span>
+                  “{s.keterangan}”
+                </blockquote>
+              )}
+              {s.status === "DITOLAK" && s.catatanPenolakan && (
+                <p className="mx-5 mb-4 rounded-2xl bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">❌ Ditolak: {s.catatanPenolakan}</p>
+              )}
+              {s.status === "DISETUJUI" && (
+                <p className="mx-5 mb-4 rounded-2xl bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800">✅ Diverifikasi {s.verifikatorDesa} — tagihan tahun {s.tahun} LUNAS.</p>
+              )}
+
+              {/* Panel aksi */}
+              {s.status === "MENUNGGU_RT" && (
+                <div className="border-t border-sky-100 bg-sky-50/60 px-5 py-4">
+                  <p className="text-sm font-bold text-sky-950">Langkah RT: pastikan uang {rupiah(s.nominal)} dari warga sudah Anda terima.</p>
+                  <p className="mt-0.5 text-xs text-sky-800">Setujui untuk lanjut setor ke desa, atau tolak bila uang/bukti tidak cocok.</p>
+                  <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_auto]">
+                    <button className="btn !py-3" onClick={() => aksiSetoran(s, "approve-rt")}>✅ Uang Sudah Saya Terima — Setujui</button>
+                    <button className="btn-merah !px-5 !py-3" onClick={() => aksiSetoran(s, "reject-rt")}>Tolak</button>
+                  </div>
+                </div>
+              )}
+              {s.status === "MENUNGGU_DESA" && (
+                pihakDesa ? (
+                  <div className="border-t border-amber-200 bg-amber-50/70 px-5 py-4">
+                    <p className="text-sm font-bold text-amber-950">Verifikasi desa: uang {rupiah(s.nominal)} dari RT sudah diterima kantor desa?</p>
+                    <p className="mt-0.5 text-xs text-amber-800">Approve membuat tagihan NOP {s.nop} tahun {s.tahun} langsung <strong>LUNAS</strong>. Reject wajib pakai alasan dan tagihan tetap belum bayar.</p>
+                    <label className="label mt-3">Alasan bila ditolak <span className="font-normal text-slate-400">(wajib hanya untuk Reject)</span></label>
+                    <input className="input bg-white" placeholder="mis. uang belum diterima / nominal kurang Rp…"
+                      value={catatan[s.id] ?? ""} onChange={(e) => setCatatan({ ...catatan, [s.id]: e.target.value })} />
+                    <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_auto]">
+                      <button className="btn !py-3.5 text-[15px]" onClick={() => aksiSetoran(s, "approve-desa")}>✅ Uang Diterima — Approve, Jadikan LUNAS</button>
+                      <button className="btn-merah !px-6 !py-3.5" disabled={!(catatan[s.id] ?? "").trim()}
+                        title={(catatan[s.id] ?? "").trim() ? "Tolak setoran ini" : "Isi alasan dulu untuk Reject"}
+                        onClick={() => aksiSetoran(s, "reject-desa")}>Reject</button>
+                    </div>
+                    {!(catatan[s.id] ?? "").trim() && <p className="mt-1.5 text-right text-[11px] font-semibold text-slate-400">Tombol Reject aktif setelah alasan diisi</p>}
+                  </div>
+                ) : (
+                  <p className="border-t border-amber-100 bg-amber-50/60 px-5 py-3.5 text-sm font-semibold text-amber-800">⏳ Menunggu RT menyetor uang ke desa &amp; verifikasi pihak desa. Anda tidak perlu melakukan apa-apa di kartu ini.</p>
+                )
+              )}
+            </article>
           ))}
         </div>
       </section>
