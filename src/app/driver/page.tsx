@@ -144,10 +144,11 @@ export default function DriverPage() {
           <Kartu>
             <h2 className="font-extrabold text-emerald-950">Login dulu, Pak/Bu Driver</h2>
             <p className="mt-1 text-sm text-slate-600">
-              Dashboard driver memakai akun Portal Warga yang sama dengan pendaftaran driver Anda.
+              Dashboard driver memakai akun Portal Warga yang sama dengan pendaftaran driver Anda
+              (NIK + password yang sama) — masuk lewat pintu khusus driver supaya langsung ke sini.
             </p>
             <div className="mt-4 flex flex-wrap gap-2">
-              <Link href="/login-warga" className="btn !px-5 !py-3">Login Portal Warga</Link>
+              <Link href="/login-driver" className="btn !px-5 !py-3">🛵 Login Driver</Link>
               <Link href="/ojek" className="btn-ghost !px-5 !py-3">Info Ojek Desa</Link>
             </div>
           </Kartu>

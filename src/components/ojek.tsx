@@ -98,6 +98,7 @@ export function PanelOjek() {
   const [tampilPeta, setTampilPeta] = useState(false);
   const [driverForm, setDriverForm] = useState({ motor: "", platNomor: "", noWa: "", fotoUrl: "" });
   const [tampilDriverForm, setTampilDriverForm] = useState(false);
+  const [driverError, setDriverError] = useState("");
   const [banner, setBanner] = useState("");
   const [izinNotif, setIzinNotif] = useState<string>(
     typeof window !== "undefined" && "Notification" in window ? Notification.permission : "unsupported",
@@ -304,6 +305,7 @@ export function PanelOjek() {
             <div className="mt-4 flex flex-wrap gap-2">
               <Link href="/login-warga" className="btn !px-5 !py-3">Login Portal Warga</Link>
               <Link href="/daftar-warga" className="btn-ghost !px-5 !py-3">Daftar Akun Warga</Link>
+              <Link href="/login-driver" className="btn-ghost !px-5 !py-3">🛵 Login Driver</Link>
             </div>
           </div>
         ) : (
@@ -475,12 +477,30 @@ export function PanelOjek() {
           ) : (
             <form className="mt-3 grid gap-3" onSubmit={async (e) => {
               e.preventDefault();
-              const hasil = await kirim(
-                () => api("/api/ojek/driver", { method: "POST", body: JSON.stringify(driverForm) }),
-                "Pendaftaran driver terkirim, menunggu acc admin desa.",
-              );
-              if (hasil) setTampilDriverForm(false);
+              setDriverError("");
+              // Validasi di sini supaya alasannya tampil di dekat form,
+              // bukan cuma "400" di console browser.
+              const wa = driverForm.noWa.replace(/\D/g, "").replace(/^62/, "0");
+              if (!driverForm.motor.trim() || !driverForm.platNomor.trim()) {
+                setDriverError("Jenis motor dan plat nomor wajib diisi."); return;
+              }
+              if (!/^08\d{7,13}$/.test(wa)) {
+                setDriverError("Nomor WA driver harus nomor HP Indonesia yang valid, diawali 08 (mis. 081234567890)."); return;
+              }
+              try {
+                await api("/api/ojek/driver", { method: "POST", body: JSON.stringify({ ...driverForm, noWa: wa }) });
+                setPesan("Pendaftaran driver terkirim, menunggu acc admin desa. Setelah di-acc, masuk lewat Login Driver untuk online.");
+                setTampilDriverForm(false);
+                await muat();
+              } catch (err) {
+                setDriverError(err instanceof Error ? err.message : "Pendaftaran driver gagal.");
+              }
             }}>
+              {driverError && (
+                <p role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-3.5 text-sm font-semibold text-red-800">
+                  ⚠️ {driverError}
+                </p>
+              )}
               <div className="grid gap-3 sm:grid-cols-2">
                 <div><label className="label">Motor *</label>
                   <input className="input" required placeholder="mis. Honda Beat 2020"
@@ -490,8 +510,9 @@ export function PanelOjek() {
                     value={driverForm.platNomor} onChange={(e) => setDriverForm({ ...driverForm, platNomor: e.target.value })} /></div>
               </div>
               <div><label className="label">No. WA Driver *</label>
-                <input className="input" required inputMode="tel" placeholder="08…"
-                  value={driverForm.noWa} onChange={(e) => setDriverForm({ ...driverForm, noWa: e.target.value })} /></div>
+                <input className="input" required inputMode="tel" placeholder="mis. 081234567890"
+                  value={driverForm.noWa} onChange={(e) => setDriverForm({ ...driverForm, noWa: e.target.value })} />
+                <p className="mt-1 text-xs text-slate-400">Nomor HP/WA aktif diawali 08 — dipakai pemesan menghubungi Anda.</p></div>
               <label className="btn-ghost cursor-pointer">📷 Foto Driver (disarankan)
                 <input type="file" accept="image/*" capture="environment" className="hidden"
                   onChange={async (e) => {

@@ -4,6 +4,22 @@ Sistem Informasi Manajemen & Pelayanan Desa Terintegrasi berbasis **Next.js (App
 
 > Desa: **Kasomalang Kulon, Kecamatan Kasomalang, Kabupaten Subang** — 3 dusun, 7 RW, 29 RT (Dusun 1: RW 1–2; Dusun 2: RW 3 & 6; Dusun 3: RW 4, 5, 7; rincian RT di `src/lib/wilayah.ts`). Identitas ini tampil di portal publik & kop surat, diatur lewat `.env`.
 
+## v14 (23 Des 2026) — Login Driver khusus + pesan error daftar driver
+
+Bos bingung karena belum ada pintu "login sebagai driver" dan pendaftaran
+driver yang ditolak hanya terlihat sebagai `400` di console:
+
+- **Halaman `/login-driver`** khusus driver (menu Jelajahi → Login Driver,
+  tombol di `/driver`, `/ojek`, dan `/login-warga`). Akunnya tetap satu
+  dengan Portal Warga (NIK + password yang sama, status driver AKTIF yang
+  membedakan), tapi setelah login langsung masuk Dashboard Driver — tidak
+  mampir dashboard warga dulu. `/login-warga?next=/driver` juga didukung.
+- **Error daftar driver tampil di dekat form**: `400` dari
+  `POST /api/ojek/driver` artinya motor/plat kosong atau no. WA tidak valid
+  (harus HP Indonesia diawali `08`). Sekarang divalidasi sebelum kirim dan
+  pesan server (mis. sudah terdaftar/menunggu acc) tampil di form itu
+  sendiri, bukan cuma di console browser.
+
 ## v12+v13 (23 Des 2026) — modul driver mandiri, dispatch adil, marketplace delivery + maps, navbar baru
 
 Bos bilang "gas semuanya" + navbar publik diperbaiki:

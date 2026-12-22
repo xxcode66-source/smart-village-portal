@@ -33,7 +33,7 @@ const NAV_JELAJAHI = [
   ["/galeri", "Galeri Desa", "Foto kegiatan dan pembangunan"],
   ["/agenda", "Agenda Desa", "Musdes, posyandu, kerja bakti"],
   ["/cek-status", "Cek Status Pengajuan", "Pantau surat/laporan/order pakai kode tiket"],
-  ["/driver", "Dashboard Driver", "Khusus driver ojek & antar desa"],
+  ["/login-driver", "Login Driver", "Masuk khusus driver ojek & antar desa"],
 ] as const;
 const NAV_BAWAH = [
   ["/", "Beranda", "🏠"], ["/berita", "Berita", "📰"], ["/marketplace", "Toko", "🛍️"],

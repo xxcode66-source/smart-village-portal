@@ -15,7 +15,8 @@ export default function LoginWarga() {
     e.preventDefault(); setLoading(true); setError("");
     try {
       await api("/api/auth/warga", { method: "POST", body: JSON.stringify({ nik, password }) });
-      router.push("/warga/dashboard");
+      const next = new URLSearchParams(window.location.search).get("next");
+      router.push(next && next.startsWith("/") && !next.startsWith("//") ? next : "/warga/dashboard");
     } catch (err) { setError(err instanceof Error ? err.message : "Login gagal."); setLoading(false); }
   }
 
@@ -35,6 +36,7 @@ export default function LoginWarga() {
             Lupa password? <Link href="/lupa-password" className="font-semibold text-teal-700">Minta reset ke desa</Link>
           </p>
           <p className="mt-1.5 text-center text-sm text-slate-500">
+            Driver ojek desa? <Link href="/login-driver" className="font-semibold text-teal-700">Login Driver di sini</Link><br />
             Belum punya akun? <Link href="/daftar-warga" className="font-semibold text-teal-700">Daftar dengan NIK</Link>
             {" · "}<Link href="/cek-status" className="font-semibold text-teal-700">Cek status pengajuan</Link>
           </p>
