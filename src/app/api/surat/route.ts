@@ -18,10 +18,12 @@ const ROMAWI = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI
 /** Nomor urut per kode klasifikasi per tahun: 001/470/I/2026 */
 async function nomorBerikutnya(kode: string) {
   const tahun = new Date().getFullYear();
-  const jumlah = await prisma.suratKeluar.count({
-    where: { kodeKlasifikasi: kode, nomorSurat: { not: null }, createdAt: { gte: new Date(`${tahun}-01-01`) } },
+  const terbit = await prisma.suratKeluar.findMany({
+    where: { kodeKlasifikasi: kode, nomorSurat: { endsWith: `/${tahun}` } },
+    select: { nomorSurat: true },
   });
-  return `${String(jumlah + 1).padStart(3, "0")}/${kode}/${ROMAWI[new Date().getMonth()]}/${tahun}`;
+  const maks = terbit.reduce((m, x) => Math.max(m, Number(String(x.nomorSurat).split("/")[0]) || 0), 0);
+  return `${String(maks + 1).padStart(3, "0")}/${kode}/${ROMAWI[new Date().getMonth()]}/${tahun}`;
 }
 
 export async function GET() {
@@ -128,26 +130,154 @@ export async function POST(req: Request) {
   return NextResponse.json({ error: "Gagal membuat nomor surat, coba lagi." }, { status: 500 });
 }
 
-// PATCH: admin memproses pengajuan warga (DIPROSES/SELESAI + nomor terbit saat selesai).
-export async function PATCH(req: Request) {
-  const admin = await wajibAdmin();
-  if (!admin) return NextResponse.json({ error: "Login perangkat desa dulu." }, { status: 401 });
-  if (admin.role === "RT") return NextResponse.json({ error: "Backend RT hanya melihat riwayat surat warganya." }, { status: 403 });
-  const { id, status } = await req.json().catch(() => ({}));
-  if (!["DIPROSES", "SELESAI"].includes(String(status))) return NextResponse.json({ error: "Status tidak valid." }, { status: 400 });
-  const surat = await prisma.suratKeluar.findUnique({ where: { id: Number(id) }, include: { pemohon: true } });
-  if (!surat) return NextResponse.json({ error: "Surat tidak ditemukan." }, { status: 404 });
-  if (surat.pemohon && !dalamWilayah(admin, surat.pemohon) && surat.createdBy !== admin.userId) {
-    return NextResponse.json({ error: "Di luar wilayah akses Anda." }, { status: 403 });
+// PATCH v9 — tiga jalur:
+// 1. Admin (non-RT) ubah status: DIAJUKAN_WARGA/DIPROSES -> DIPROSES /
+//    SELESAI (+nomor) / PERLU_PERBAIKAN / DITOLAK. Perbaikan & tolak WAJIB
+//    alasan (catatanAdmin, terlihat warga). SELESAI & DITOLAK itu final:
+//    tidak bisa diubah/diedit lagi.
+// 2. Admin (non-RT) EDIT isian surat sebelum final (takut ada yang salah
+//    ketik): field template + perihal/keperluan. Tercatat siapa/kapan/field
+//    apa di riwayatEdit — tidak ada perubahan diam-diam.
+// 3. Warga kirim ulang setelah PERLU_PERBAIKAN: betulkan field-nya (foto
+//    KTP/KK boleh diganti, boleh pakai yang lama), status balik
+//    DIAJUKAN_WARGA. Warga hanya suratnya sendiri.
+const TRANSISI: Record<string, string[]> = {
+  DIAJUKAN_WARGA: ["DIPROSES", "SELESAI", "PERLU_PERBAIKAN", "DITOLAK"],
+  DIPROSES: ["SELESAI", "PERLU_PERBAIKAN", "DITOLAK"],
+  PERLU_PERBAIKAN: ["DIPROSES", "DITOLAK"],
+};
+
+type IsiSurat = {
+  keperluan?: string; isi?: string; catatan?: string;
+  template?: { templateId: string; nilai: Record<string, string>; penandatangan: { jabatan: string; nama: string }; tanggalSurat: string };
+  riwayatEdit?: { oleh: string; peran: string; pada: string; field: string[] }[];
+  riwayatStatus?: { status: string; oleh: string; pada: string; catatan?: string }[];
+  [k: string]: unknown;
+};
+
+/** Gabung nilai edit ke isi surat; hanya field template yang dikenal. */
+function gabungNilai(isi: IsiSurat, nilaiBaru: Record<string, unknown>) {
+  const tpl = isi.template ? templateById(isi.template.templateId) : undefined;
+  const fieldDiubah: string[] = [];
+  if (isi.template && tpl) {
+    const nilai = { ...isi.template.nilai };
+    for (const fld of tpl.fields) {
+      if (fld.kunci in nilaiBaru) {
+        const v = String(nilaiBaru[fld.kunci] ?? "").slice(0, 4000);
+        if (v !== (nilai[fld.kunci] ?? "")) { nilai[fld.kunci] = v; fieldDiubah.push(fld.label); }
+      }
+    }
+    const kurang = tpl.fields.filter((fld) => fld.wajib && !(nilai[fld.kunci] ?? "").trim());
+    if (kurang.length) return { error: `Field wajib tidak boleh kosong: ${kurang.map((k) => k.label).join(", ")}.` };
+    return { isi: { ...isi, template: { ...isi.template, nilai } }, fieldDiubah };
   }
-  const updated = await prisma.suratKeluar.update({
-    where: { id: surat.id },
-    data: {
-      statusPengajuan: status,
-      nomorSurat: status === "SELESAI" && !surat.nomorSurat ? await nomorBerikutnya(surat.kodeKlasifikasi) : surat.nomorSurat,
-      createdBy: surat.createdBy ?? admin.userId,
-    },
-  });
-  await catatLog(admin.nama, `Surat -> ${status}`, "surat", updated.nomorSurat ?? `#${updated.id}`, admin.userId);
-  return NextResponse.json({ ok: true, surat: updated });
+  return { isi, fieldDiubah };
+}
+
+export async function PATCH(req: Request) {
+  const sesi = await ambilSesi();
+  if (!sesi) return NextResponse.json({ error: "Login dulu." }, { status: 401 });
+  const body = await req.json().catch(() => ({}));
+  const surat = await prisma.suratKeluar.findUnique({ where: { id: Number(body.id) }, include: { pemohon: true } });
+  if (!surat) return NextResponse.json({ error: "Surat tidak ditemukan." }, { status: 404 });
+  const isi = (surat.isiSuratJson ?? {}) as IsiSurat;
+
+  // --- Jalur warga: kirim ulang setelah diminta perbaikan ---
+  if (sesi.tipe === "warga") {
+    if (surat.nikPemohon !== sesi.nik) return NextResponse.json({ error: "Ini bukan surat Anda." }, { status: 403 });
+    if (surat.statusPengajuan !== "PERLU_PERBAIKAN")
+      return NextResponse.json({ error: "Surat ini tidak sedang diminta perbaikan, jadi tidak bisa diubah dari portal warga." }, { status: 409 });
+    const nilaiBaru = (body.nilai && typeof body.nilai === "object" ? body.nilai : {}) as Record<string, unknown>;
+    if ("nik" in nilaiBaru) nilaiBaru.nik = sesi.nik; // NIK pemohon terkunci ke akunnya
+    const gabung = gabungNilai(isi, nilaiBaru);
+    if (gabung.error) return NextResponse.json({ error: gabung.error }, { status: 400 });
+    const fotoKtp = body.fotoKtp ? String(body.fotoKtp) : surat.fotoKtp;
+    const fotoKk = body.fotoKk ? String(body.fotoKk) : surat.fotoKk;
+    if (!fotoValid(fotoKtp) || !fotoValid(fotoKk))
+      return NextResponse.json({ error: "Foto KTP dan foto KK wajib ada. Upload ulang bila foto sebelumnya bermasalah." }, { status: 400 });
+    const isiBaru: IsiSurat = {
+      ...gabung.isi,
+      riwayatStatus: [...(isi.riwayatStatus ?? []), { status: "DIAJUKAN_WARGA", oleh: `${sesi.nama} (warga, kirim ulang)`, pada: new Date().toISOString(), catatan: surat.catatanAdmin ?? undefined }],
+    };
+    const updated = await prisma.suratKeluar.update({
+      where: { id: surat.id },
+      data: { statusPengajuan: "DIAJUKAN_WARGA", catatanAdmin: null, isiSuratJson: isiBaru as never, fotoKtp, fotoKk },
+    });
+    return NextResponse.json({ ok: true, surat: tanpaFoto(updated as unknown as Record<string, unknown>) });
+  }
+
+  // --- Jalur admin ---
+  const admin = sesi;
+  if (admin.role === "RT") return NextResponse.json({ error: "Backend RT hanya melihat riwayat surat warganya." }, { status: 403 });
+  const bolehAkses = surat.pemohon
+    ? dalamWilayah(admin, surat.pemohon) || surat.createdBy === admin.userId
+    : surat.createdBy === admin.userId || ["SUPER_ADMIN", "KADES"].includes(admin.role);
+  if (!bolehAkses) return NextResponse.json({ error: "Di luar wilayah akses Anda." }, { status: 403 });
+  const final = ["SELESAI", "DITOLAK"].includes(surat.statusPengajuan);
+
+  // Edit isian oleh admin (sebelum final).
+  if (body.edit && typeof body.edit === "object") {
+    if (final) return NextResponse.json({ error: `Surat sudah ${surat.statusPengajuan} (final), tidak bisa diedit. Buat surat baru bila perlu koreksi resmi.` }, { status: 409 });
+    const edit = body.edit as Record<string, unknown>;
+    const nilaiBaru = (edit.nilai && typeof edit.nilai === "object" ? edit.nilai : {}) as Record<string, unknown>;
+    const gabung = gabungNilai(isi, nilaiBaru);
+    if (gabung.error) return NextResponse.json({ error: gabung.error }, { status: 400 });
+    const isiBaru: IsiSurat = { ...gabung.isi };
+    const fieldDiubah = [...(gabung.fieldDiubah ?? [])];
+    if (typeof edit.keperluan === "string" && edit.keperluan !== (isi.keperluan ?? "")) {
+      isiBaru.keperluan = edit.keperluan.slice(0, 2000); fieldDiubah.push("Keperluan");
+    }
+    if (typeof edit.isi === "string" && edit.isi !== (isi.isi ?? "")) {
+      isiBaru.isi = edit.isi.slice(0, 8000); fieldDiubah.push("Isi surat");
+    }
+    let perihal = surat.perihal;
+    if (typeof edit.perihal === "string" && edit.perihal.trim() && edit.perihal.trim() !== surat.perihal) {
+      perihal = edit.perihal.trim().slice(0, 200); fieldDiubah.push("Perihal");
+    }
+    if (!fieldDiubah.length) return NextResponse.json({ error: "Tidak ada perubahan untuk disimpan." }, { status: 400 });
+    isiBaru.riwayatEdit = [...(isi.riwayatEdit ?? []), { oleh: admin.nama, peran: admin.role, pada: new Date().toISOString(), field: fieldDiubah }];
+    const updated = await prisma.suratKeluar.update({
+      where: { id: surat.id },
+      data: { perihal, isiSuratJson: isiBaru as never, terakhirDieditOleh: admin.nama, terakhirDieditPada: new Date() },
+    });
+    await catatLog(admin.nama, "Edit isian surat", "surat", `#${surat.id} ${surat.jenisSurat}: ${fieldDiubah.join(", ")}`, admin.userId);
+    return NextResponse.json({ ok: true, surat: updated, fieldDiubah });
+  }
+
+  // Ubah status.
+  const status = String(body.status ?? "");
+  const catatan = String(body.catatan ?? "").trim().slice(0, 1000);
+  if (!TRANSISI[surat.statusPengajuan]?.includes(status))
+    return NextResponse.json({
+      error: final
+        ? `Surat sudah ${surat.statusPengajuan} (final), statusnya tidak bisa diubah lagi.`
+        : `Status ${surat.statusPengajuan} tidak bisa langsung jadi ${status || "(kosong)"}.`,
+    }, { status: 409 });
+  if (["PERLU_PERBAIKAN", "DITOLAK"].includes(status) && catatan.length < 3)
+    return NextResponse.json({ error: status === "DITOLAK" ? "Tolak wajib pakai alasan yang jelas untuk warga." : "Minta perbaikan wajib pakai catatan: apa yang harus dibetulkan warga." }, { status: 400 });
+
+  const isiBaru: IsiSurat = {
+    ...isi,
+    riwayatStatus: [...(isi.riwayatStatus ?? []), { status, oleh: admin.nama, pada: new Date().toISOString(), ...(catatan ? { catatan } : {}) }],
+  };
+  // Retry bila nomor bentrok (dua operator menyelesaikan bersamaan).
+  for (let coba = 0; coba < 5; coba++) {
+    try {
+      const updated = await prisma.suratKeluar.update({
+        where: { id: surat.id },
+        data: {
+          statusPengajuan: status as never,
+          catatanAdmin: ["PERLU_PERBAIKAN", "DITOLAK"].includes(status) ? catatan : null,
+          isiSuratJson: isiBaru as never,
+          nomorSurat: status === "SELESAI" && !surat.nomorSurat ? await nomorBerikutnya(surat.kodeKlasifikasi) : surat.nomorSurat,
+          createdBy: surat.createdBy ?? admin.userId,
+        },
+      });
+      await catatLog(admin.nama, `Surat -> ${status}`, "surat", updated.nomorSurat ?? `#${updated.id}${catatan ? `: ${catatan}` : ""}`, admin.userId);
+      return NextResponse.json({ ok: true, surat: updated });
+    } catch (e: unknown) {
+      if (status !== "SELESAI" || coba === 4) throw e;
+    }
+  }
+  return NextResponse.json({ error: "Gagal membuat nomor surat, coba lagi." }, { status: 500 });
 }

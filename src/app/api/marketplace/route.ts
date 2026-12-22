@@ -12,15 +12,15 @@ export async function POST(req: Request) {
   const penduduk = await prisma.penduduk.findUnique({ where: { nik: warga.nik } });
   if (!penduduk) return NextResponse.json({ error: "Data penduduk tidak ditemukan." }, { status: 404 });
   const gambar = b.gambarUrl ? String(b.gambarUrl) : null;
-  if (gambar && gambar.length > 900_000)
-    return NextResponse.json({ error: "Foto produk terlalu besar. Pakai foto lebih kecil." }, { status: 400 });
+  if (gambar && (!gambar.startsWith("data:image/") || gambar.length > 900_000))
+    return NextResponse.json({ error: "Foto produk harus gambar hasil upload dan tidak terlalu besar. Pakai foto lebih kecil." }, { status: 400 });
   const produk = await prisma.produkUmkm.create({
     data: {
       namaProduk: String(b.namaProduk).slice(0, 160),
       kategori: String(b.kategori || "Lainnya").slice(0, 60),
       harga: Math.round(Number(b.harga)),
       satuan: String(b.satuan || "pcs").slice(0, 30),
-      stok: b.stok === "" || b.stok == null ? null : Math.max(0, Math.round(Number(b.stok))),
+      stok: b.stok === "" || b.stok == null || !Number.isFinite(Number(b.stok)) ? null : Math.max(0, Math.round(Number(b.stok))),
       deskripsi: String(b.deskripsi).slice(0, 2000),
       gambarUrl: gambar,
       namaPenjual: penduduk.namaLengkap,

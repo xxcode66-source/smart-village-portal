@@ -15,6 +15,8 @@ export async function POST(req: Request) {
   if (!akun || !(await bcrypt.compare(String(password), akun.passwordHash))) {
     return NextResponse.json({ error: "NIK atau password salah. Belum punya akun? Daftar dulu." }, { status: 401 });
   }
+  if (akun.penduduk.statusPenduduk === "MENINGGAL")
+    return NextResponse.json({ error: "Akun ini tercatat atas nama warga yang sudah meninggal. Keluarga silakan hubungi perangkat desa." }, { status: 403 });
   resetBatas(req, "login-warga", String(nik));
   await buatSesi({ tipe: "warga", nik: akun.nik, nama: akun.penduduk.namaLengkap });
   return NextResponse.json({ ok: true, nama: akun.penduduk.namaLengkap });

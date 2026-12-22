@@ -41,7 +41,10 @@ export default function PengajuanPage() {
               </div>
               <StatusBadge status={x.status} />
             </div>
-            {x.status === "PENDING" && (
+            {x.status === "PENDING" && data.role === "RT" && (
+              <p className="mt-3 text-xs font-semibold text-sky-700">Menunggu keputusan perangkat desa — RT hanya mengajukan & memantau.</p>
+            )}
+            {x.status === "PENDING" && data.role !== "RT" && (
               <div className="mt-3 flex gap-2">
                 <button className="btn !px-3 !py-1.5 text-xs" onClick={() => putuskan(x.id, "DISETUJUI")}>Setujui & Terapkan</button>
                 <button className="btn-ghost !px-3 !py-1.5 text-xs" onClick={() => putuskan(x.id, "DITOLAK")}>Tolak</button>

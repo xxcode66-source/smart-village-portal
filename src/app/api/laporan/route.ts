@@ -56,6 +56,10 @@ export async function PATCH(req: Request) {
   const pelapor = await prisma.penduduk.findUnique({ where: { nik: ada.nikPelapor } });
   if (pelapor && !dalamWilayah(sesi, pelapor)) return NextResponse.json({ error: "Laporan di luar wilayah akses Anda." }, { status: 403 });
   if (!pelapor && sesi.role === "RT") return NextResponse.json({ error: "Laporan di luar wilayah akses Anda." }, { status: 403 });
+  if (["SELESAI", "DITOLAK"].includes(ada.status))
+    return NextResponse.json({ error: `Laporan sudah ${ada.status} (final). Warga bisa membuat laporan baru bila masalahnya muncul lagi.` }, { status: 409 });
+  if (b.status === "DITOLAK" && !String(b.tanggapan ?? "").trim())
+    return NextResponse.json({ error: "Menolak laporan wajib pakai tanggapan/alasan untuk warga." }, { status: 400 });
   const laporan = await prisma.laporanWarga.update({
     where: { id: Number(b.id) },
     data: { status: b.status, tanggapan: b.tanggapan ? String(b.tanggapan).slice(0, 2000) : undefined },

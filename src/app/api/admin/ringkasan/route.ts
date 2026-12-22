@@ -37,7 +37,7 @@ export async function GET() {
         pendidikan: true, dusun: true, rw: true, rt: true,
       },
     }),
-    prisma.suratKeluar.count({ where: { statusPengajuan: "DIAJUKAN_WARGA", ...(terbatas ? { pemohon: wilayah } : {}) } }),
+    prisma.suratKeluar.count({ where: { statusPengajuan: { in: ["DIAJUKAN_WARGA", "DIPROSES"] }, ...(terbatas ? { pemohon: wilayah } : {}) } }),
     prisma.pengajuanPerubahanData.count({ where: { status: "PENDING", ...(terbatas ? { penduduk: wilayah } : {}) } }),
     prisma.pbbTagihan.findMany({ where: { sppt: wilayah }, select: { tahun: true, nominalPajak: true, statusBayar: true } }),
     admin.role === "SUPER_ADMIN" ? prisma.activityLog.findMany({ orderBy: { createdAt: "desc" }, take: 8 }) : Promise.resolve([]),

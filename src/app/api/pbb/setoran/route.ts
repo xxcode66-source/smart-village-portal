@@ -90,7 +90,9 @@ export async function POST(req: Request) {
   const setoran = await prisma.pbbSetoran.create({
     data: {
       nop, tahun, nikPembayar, namaPembayar,
-      nominal: b.nominal ? Math.round(Number(b.nominal)) : tagihan.nominalPajak,
+      // Nominal TERKUNCI ke tagihan: setoran yang disetujui desa melunasi
+      // tagihan penuh, jadi nominal bebas dari pengirim tidak diterima.
+      nominal: tagihan.nominalPajak,
       buktiGambar: bukti,
       keterangan: b.keterangan ? String(b.keterangan).slice(0, 255) : null,
       sumber, status: status as never, diajukanOleh, rtUserId,
@@ -135,6 +137,8 @@ export async function PATCH(req: Request) {
       const tagihan = await prisma.pbbTagihan.findUnique({ where: { nop_tahun: { nop: setoran.nop, tahun: setoran.tahun } } });
       if (!tagihan) return NextResponse.json({ error: "Tagihan tidak ditemukan." }, { status: 404 });
       if (tagihan.statusBayar === "LUNAS") return NextResponse.json({ error: "Tagihan sudah LUNAS, setoran ganda ditolak sistem." }, { status: 409 });
+      if (setoran.nominal !== tagihan.nominalPajak)
+        return NextResponse.json({ error: `Nominal setoran (${setoran.nominal}) tidak sama dengan tagihan (${tagihan.nominalPajak}). Reject setoran ini dan minta RT menyetor ulang nominal penuh.` }, { status: 409 });
       const [updated] = await prisma.$transaction([
         prisma.pbbSetoran.update({
           where: { id: setoran.id },

@@ -24,7 +24,7 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   const admin = await wajibAdmin();
   if (!admin) return NextResponse.json({ error: "Login perangkat desa dulu." }, { status: 401 });
-  if (!["SUPER_ADMIN", "KADUS"].includes(admin.role)) return NextResponse.json({ error: "Unggah arsip hanya Super Admin/Kadus." }, { status: 403 });
+  if (!["SUPER_ADMIN", "KADES", "KADUS"].includes(admin.role)) return NextResponse.json({ error: "Unggah arsip hanya Super Admin/Kades/Kadus." }, { status: 403 });
   const form = await req.formData();
   const judul = String(form.get("judulDokumen") ?? "").trim();
   const kategori = String(form.get("kategori") ?? "LAINNYA");
@@ -46,6 +46,10 @@ export async function POST(req: Request) {
     fileUrl = `/api/arsip/file/${nama}`;
   }
   if (!fileUrl) return NextResponse.json({ error: "Unggah file atau isi URL dokumen." }, { status: 400 });
+  if (!fileUrl.startsWith("/api/arsip/file/") && !fileUrl.startsWith("https://"))
+    return NextResponse.json({ error: "URL dokumen harus https:// atau hasil unggahan arsip." }, { status: 400 });
+  if (!Number.isInteger(tahun) || tahun < 1900 || tahun > new Date().getFullYear() + 1)
+    return NextResponse.json({ error: "Tahun dokumen tidak valid." }, { status: 400 });
 
   const arsip = await prisma.arsipDokumen.create({
     data: { judulDokumen: judul, kategori: kategori as never, nomorDokumen: String(form.get("nomorDokumen") ?? "") || null, tahun, fileUrl, tags: String(form.get("tags") ?? "") || null, uploadedBy: admin.userId },

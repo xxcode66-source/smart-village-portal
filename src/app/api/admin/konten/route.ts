@@ -17,6 +17,13 @@ export async function GET() {
   return NextResponse.json({ profil, berita, galeri, produk, role: admin.role });
 }
 
+// Gambar hanya data URL hasil kompres browser atau https — skema lain
+// (javascript:, data:text/html, dll) tidak disimpan.
+function gambarValid(v: unknown): string | null {
+  const s = v ? String(v) : "";
+  return (s.startsWith("data:image/") || s.startsWith("https://")) && s.length <= 900_000 ? s : null;
+}
+
 function bolehKelola(role: string) {
   return ["SUPER_ADMIN", "KADES", "KADUS"].includes(role);
 }
@@ -35,7 +42,7 @@ export async function POST(req: Request) {
           judul: String(b.judul).slice(0, 200),
           ringkasan: String(b.ringkasan || String(b.isi).slice(0, 180)).slice(0, 400),
           isi: String(b.isi), kategori: String(b.kategori || "Umum").slice(0, 60),
-          gambarUrl: b.gambarUrl ? String(b.gambarUrl).slice(0, 900_000) : null,
+          gambarUrl: gambarValid(b.gambarUrl),
           penulis: admin.nama, isPublik: b.isPublik !== false,
         },
       });
@@ -48,7 +55,7 @@ export async function POST(req: Request) {
         data: {
           judul: String(b.judul).slice(0, 200), deskripsi: b.deskripsi ? String(b.deskripsi).slice(0, 400) : null,
           kategori: String(b.kategori || "Kegiatan").slice(0, 60),
-          gambarUrl: b.gambarUrl ? String(b.gambarUrl).slice(0, 900_000) : null, isPublik: b.isPublik !== false,
+          gambarUrl: gambarValid(b.gambarUrl), isPublik: b.isPublik !== false,
         },
       });
       await catatLog(admin.nama, "Tambah galeri", "konten", galeri.judul, admin.userId);
@@ -61,8 +68,8 @@ export async function POST(req: Request) {
         data: {
           namaProduk: String(b.namaProduk).slice(0, 160), kategori: String(b.kategori || "Lainnya").slice(0, 60),
           harga: Math.round(Number(b.harga)), satuan: String(b.satuan || "pcs").slice(0, 30),
-          stok: b.stok === "" || b.stok == null ? null : Math.max(0, Math.round(Number(b.stok))),
-          deskripsi: String(b.deskripsi || ""), gambarUrl: b.gambarUrl ? String(b.gambarUrl).slice(0, 900_000) : null,
+          stok: b.stok === "" || b.stok == null || !Number.isFinite(Number(b.stok)) ? null : Math.max(0, Math.round(Number(b.stok))),
+          deskripsi: String(b.deskripsi || ""), gambarUrl: gambarValid(b.gambarUrl),
           namaPenjual: String(b.namaPenjual).slice(0, 120),
           dusun: String(b.dusun || admin.wilayahDusun || "Dusun 1"), rw: String(b.rw || admin.wilayahRw || "001"), rt: String(b.rt || admin.wilayahRt || "001"),
           noWa: String(b.noWa).replace(/[^\d+]/g, "").slice(0, 20), status: "DISETUJUI",

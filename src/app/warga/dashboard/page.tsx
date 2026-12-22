@@ -4,7 +4,7 @@ import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import { ShellWarga, Kartu, Loading, ErrorBox, StatusBadge, PesanSukses, GambarKonten, fotoKeDataUrl, api } from "@/components/ui";
 import { rupiah, tanggal, tanggalWaktu } from "@/lib/format";
-import { TEMPLATE_SURAT } from "@/lib/template-surat";
+import { TEMPLATE_SURAT, templateById } from "@/lib/template-surat";
 import { KartuPbb } from "@/components/kartu-pbb";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -22,6 +22,8 @@ export default function DashboardWarga() {
   const [produkForm, setProdukForm] = useState({ namaProduk: "", kategori: "Makanan & Minuman", harga: "", satuan: "pcs", stok: "", deskripsi: "", noWa: "", gambarUrl: "" });
   const [laporanForm, setLaporanForm] = useState({ kategori: "Infrastruktur", judul: "", isi: "", lokasi: "", fotoGambar: "" });
   const [buktiForm, setBuktiForm] = useState<any>(null);
+  // v9: perbaiki surat yang diminta perbaikan admin, lalu kirim ulang.
+  const [perbaiki, setPerbaiki] = useState<any>(null); // {id, nilai, fotoKtp, fotoKk}
 
   async function muat() {
     try { setData(await api("/api/warga/saya")); }
@@ -49,7 +51,8 @@ export default function DashboardWarga() {
   if (!data) return <ShellWarga judul="Dashboard Warga"><Loading /></ShellWarga>;
   const p = data.penduduk;
   const totalTunggakan = data.kepemilikan.reduce((a: number, k: any) => a + k.sppt.tagihan.filter((t: any) => t.statusBayar === "BELUM_BAYAR").reduce((x: number, t: any) => x + t.nominalPajak, 0), 0);
-  const suratBerjalan = data.surat.filter((s: any) => s.statusPengajuan !== "SELESAI").length;
+  const suratBerjalan = data.surat.filter((s: any) => !["SELESAI", "DITOLAK"].includes(s.statusPengajuan)).length;
+  const suratPerluPerbaikan = data.surat.filter((s: any) => s.statusPengajuan === "PERLU_PERBAIKAN").length;
   const templateWarga = TEMPLATE_SURAT.filter((t) => t.untukWarga);
   const tplSurat = templateWarga.find((t) => t.id === templateId) ?? templateWarga[0];
   // Biodata dari akun warga sendiri jadi nilai awal field template.
@@ -80,7 +83,7 @@ export default function DashboardWarga() {
                 </p>
                 <div className="mt-4 grid grid-cols-3 gap-2 text-center text-xs">
                   <button onClick={() => gantiTab("pbb")} className="rounded-2xl bg-white/15 px-2 py-3 font-semibold transition active:scale-95">🧾<span className="mt-1 block">PBB Saya{setoranMenunggu ? ` (${setoranMenunggu} menunggu)` : ""}</span></button>
-                  <button onClick={() => gantiTab("surat")} className="rounded-2xl bg-white/15 px-2 py-3 font-semibold transition active:scale-95">✉️<span className="mt-1 block">Ajukan Surat{suratBerjalan ? ` (${suratBerjalan} berjalan)` : ""}</span></button>
+                  <button onClick={() => gantiTab("surat")} className="rounded-2xl bg-white/15 px-2 py-3 font-semibold transition active:scale-95">✉️<span className="mt-1 block">Ajukan Surat{suratPerluPerbaikan ? ` (⚠️ ${suratPerluPerbaikan} perlu perbaikan)` : suratBerjalan ? ` (${suratBerjalan} berjalan)` : ""}</span></button>
                   <button onClick={() => gantiTab("toko")} className="rounded-2xl bg-white/15 px-2 py-3 font-semibold transition active:scale-95">🛍️<span className="mt-1 block">Jual Produk</span></button>
                 </div>
               </div>
@@ -291,15 +294,84 @@ export default function DashboardWarga() {
                 <h2 className="mb-3 font-extrabold text-emerald-950">Riwayat Surat Saya</h2>
                 {data.surat.length === 0 ? <p className="text-sm text-slate-500">Belum ada surat.</p> : (
                   <ul className="divide-y divide-slate-100 text-sm">
-                    {data.surat.map((s: any) => (
-                      <li key={s.id} className="flex items-center justify-between gap-3 py-2.5">
-                        <span><strong>{s.jenisSurat}</strong>
-                          <span className="block text-slate-500">{s.nomorSurat ?? "Nomor terbit setelah diproses"} · {tanggal(s.createdAt)}</span>
-                          {(s.adaFotoKtp || s.adaFotoKk) && <span className="mt-0.5 block text-xs font-semibold text-teal-700">📎 Lampiran KTP{s.adaFotoKk ? " + KK" : ""} diterima desa</span>}
-                        </span>
-                        <StatusBadge status={s.statusPengajuan} />
+                    {data.surat.map((s: any) => {
+                      const tplPerbaiki = s.isiSuratJson?.template?.templateId ? templateById(s.isiSuratJson.template.templateId) : undefined;
+                      return (
+                      <li key={s.id} className="py-3">
+                        <div className="flex items-center justify-between gap-3">
+                          <span><strong>{s.jenisSurat}</strong>
+                            <span className="block text-slate-500">{s.nomorSurat ?? "Nomor terbit setelah diproses"} · {tanggal(s.createdAt)}</span>
+                            {(s.adaFotoKtp || s.adaFotoKk) && <span className="mt-0.5 block text-xs font-semibold text-teal-700">📎 Lampiran KTP{s.adaFotoKk ? " + KK" : ""} diterima desa</span>}
+                          </span>
+                          <StatusBadge status={s.statusPengajuan} />
+                        </div>
+                        {s.statusPengajuan === "PERLU_PERBAIKAN" && (
+                          <div className="mt-2.5 rounded-2xl border border-orange-200 bg-orange-50 p-3.5">
+                            <p className="text-sm font-extrabold text-orange-950">↩️ Desa meminta perbaikan</p>
+                            {s.catatanAdmin && <p className="mt-1 text-sm text-orange-900">“{s.catatanAdmin}”</p>}
+                            <p className="mt-1 text-xs text-orange-800">Betulkan isiannya di bawah, lalu kirim ulang. Foto KTP/KK lama tetap dipakai kecuali Anda ganti.</p>
+                            {perbaiki?.id !== s.id ? (
+                              <button className="mt-2.5 rounded-xl bg-orange-600 px-4 py-2.5 text-sm font-bold text-white transition active:scale-95"
+                                onClick={() => setPerbaiki({ id: s.id, nilai: { ...(s.isiSuratJson?.template?.nilai ?? {}) }, fotoKtp: "", fotoKk: "" })}>
+                                ✏️ Perbaiki & Kirim Ulang
+                              </button>
+                            ) : (
+                              <form className="mt-3 grid gap-3" onSubmit={(e) => {
+                                e.preventDefault();
+                                kirim(() => api("/api/surat", {
+                                  method: "PATCH",
+                                  body: JSON.stringify({ id: s.id, nilai: perbaiki.nilai, ...(perbaiki.fotoKtp ? { fotoKtp: perbaiki.fotoKtp } : {}), ...(perbaiki.fotoKk ? { fotoKk: perbaiki.fotoKk } : {}) }),
+                                }), "Perbaikan terkirim. Surat Anda kembali ke antrean desa.");
+                                setPerbaiki(null);
+                              }}>
+                                {tplPerbaiki && (
+                                  <div className="grid gap-3 sm:grid-cols-2">
+                                    {tplPerbaiki.fields.map((fld) => (
+                                      <div key={fld.kunci} className={fld.tipe === "textarea" ? "sm:col-span-2" : ""}>
+                                        <label className="label">{fld.label}{fld.wajib ? " *" : ""}</label>
+                                        {fld.tipe === "textarea" ? (
+                                          <textarea className="input" rows={3} value={perbaiki.nilai[fld.kunci] ?? ""}
+                                            onChange={(e) => setPerbaiki({ ...perbaiki, nilai: { ...perbaiki.nilai, [fld.kunci]: e.target.value } })} />
+                                        ) : fld.tipe === "pilihan" ? (
+                                          <select className="input" value={perbaiki.nilai[fld.kunci] ?? ""}
+                                            onChange={(e) => setPerbaiki({ ...perbaiki, nilai: { ...perbaiki.nilai, [fld.kunci]: e.target.value } })}>
+                                            <option value="">— pilih —</option>
+                                            {fld.pilihan?.map((o) => <option key={o}>{o}</option>)}
+                                          </select>
+                                        ) : (
+                                          <input className="input" type={fld.tipe === "tanggal" ? "date" : fld.tipe === "angka" ? "number" : "text"}
+                                            value={perbaiki.nilai[fld.kunci] ?? ""} readOnly={fld.kunci === "nik"}
+                                            onChange={(e) => setPerbaiki({ ...perbaiki, nilai: { ...perbaiki.nilai, [fld.kunci]: e.target.value } })} />
+                                        )}
+                                      </div>
+                                    ))}
+                                  </div>
+                                )}
+                                <div className="grid gap-2 sm:grid-cols-2">
+                                  {([["Ganti Foto KTP (opsional)", "fotoKtp"], ["Ganti Foto KK (opsional)", "fotoKk"]] as const).map(([label, kunci]) => (
+                                    <label key={kunci} className="btn-ghost cursor-pointer text-center">📷 {perbaiki[kunci] ? `${label.split(" (")[0]} baru terupload` : label}
+                                      <input type="file" accept="image/*" capture="environment" className="hidden"
+                                        onChange={async (e) => {
+                                          const file = e.target.files?.[0]; e.target.value = "";
+                                          if (file) { try { const url = await fotoKeDataUrl(file, 1200, 0.75); setPerbaiki((f: any) => ({ ...f, [kunci]: url })); } catch { setPesan("Foto gagal diproses."); } }
+                                        }} />
+                                    </label>
+                                  ))}
+                                </div>
+                                <div className="flex gap-2">
+                                  <button className="btn flex-1 !bg-orange-600">Kirim Ulang ke Desa</button>
+                                  <button type="button" className="btn-ghost" onClick={() => setPerbaiki(null)}>Batal</button>
+                                </div>
+                              </form>
+                            )}
+                          </div>
+                        )}
+                        {s.statusPengajuan === "DITOLAK" && s.catatanAdmin && (
+                          <p className="mt-2 rounded-xl bg-red-50 p-2.5 text-xs font-semibold text-red-800">Ditolak desa: {s.catatanAdmin} Silakan ajukan baru bila sudah sesuai.</p>
+                        )}
                       </li>
-                    ))}
+                      );
+                    })}
                   </ul>
                 )}
               </Kartu>

@@ -51,11 +51,14 @@ export async function POST(req: Request) {
   if (!/^\d{16}$/.test(String(b.nik)) || !/^\d{16}$/.test(String(b.noKk))) return NextResponse.json({ error: "NIK dan No. KK harus 16 digit." }, { status: 400 });
   if (!wilayahValid(String(b.dusun), String(b.rw), String(b.rt))) return NextResponse.json({ error: "Kombinasi dusun/RW/RT tidak ada di struktur Desa Kasomalang Kulon (3 dusun, 7 RW, 29 RT)." }, { status: 400 });
   if (!dalamWilayah(admin, { dusun: String(b.dusun), rw: String(b.rw), rt: String(b.rt) })) return NextResponse.json({ error: "Di luar wilayah akses Anda." }, { status: 403 });
+  if (!["Laki-laki", "Perempuan"].includes(String(b.jenisKelamin))) return NextResponse.json({ error: 'Jenis kelamin harus "Laki-laki" atau "Perempuan".' }, { status: 400 });
+  const tglLahir = new Date(String(b.tanggalLahir));
+  if (Number.isNaN(tglLahir.getTime()) || tglLahir.getTime() > Date.now()) return NextResponse.json({ error: "Tanggal lahir tidak valid / di masa depan." }, { status: 400 });
   try {
     const penduduk = await prisma.penduduk.create({
       data: {
         nik: String(b.nik), noKk: String(b.noKk), namaLengkap: String(b.namaLengkap), tempatLahir: String(b.tempatLahir),
-        tanggalLahir: new Date(b.tanggalLahir), jenisKelamin: String(b.jenisKelamin), agama: String(b.agama ?? "-"),
+        tanggalLahir: tglLahir, jenisKelamin: String(b.jenisKelamin), agama: String(b.agama ?? "-"),
         pendidikan: String(b.pendidikan ?? "-"), pekerjaan: String(b.pekerjaan ?? "-"), statusPerkawinan: String(b.statusPerkawinan ?? "-"),
         hubunganKeluarga: String(b.hubunganKeluarga ?? "-"), namaAyah: String(b.namaAyah ?? "-"), namaIbu: String(b.namaIbu ?? "-"),
         dusun: String(b.dusun), rw: String(b.rw), rt: String(b.rt), alamatLengkap: String(b.alamatLengkap),

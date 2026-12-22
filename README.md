@@ -4,6 +4,37 @@ Sistem Informasi Manajemen & Pelayanan Desa Terintegrasi berbasis **Next.js (App
 
 > Desa: **Kasomalang Kulon, Kecamatan Kasomalang, Kabupaten Subang** — 3 dusun, 7 RW, 29 RT (Dusun 1: RW 1–2; Dusun 2: RW 3 & 6; Dusun 3: RW 4, 5, 7; rincian RT di `src/lib/wilayah.ts`). Identitas ini tampil di portal publik & kop surat, diatur lewat `.env`.
 
+## v9 (22 Des 2026) — Tolak/Minta Perbaikan + edit admin + audit full terintegrasi
+
+- **Minta Perbaikan / Tolak surat warga**: di antrean surat admin ada tombol
+  **↩️ Minta Perbaikan** dan **✕ Tolak**, keduanya **wajib alasan** dan alasannya
+  terlihat warga di Portal Warga. Minta perbaikan → status `PERLU_PERBAIKAN`,
+  warga membetulkan isiannya di portal (foto KTP/KK lama tetap dipakai, boleh
+  diganti) lalu **kirim ulang** → status balik `DIAJUKAN_WARGA`. Tolak bersifat
+  final. Status `SELESAI`/`DITOLAK` tidak bisa diubah lagi (transisi status
+  dijaga server, bukan cuma UI).
+- **Admin bisa edit isian surat** sebelum final (tombol **✏️ Edit Isian** di
+  antrean): field template + perihal/keperluan. Perubahan tercatat siapa +
+  kapan + field apa (`riwayatEdit` + kolom `terakhir_diedit_*`), field wajib
+  tidak boleh dikosongkan.
+- **Audit full terintegrasi** (semua API/RBAC publik–warga–RT/RW/Kadus/admin,
+  PBB, surat, laporan, penduduk/impor, pengajuan, marketplace, arsip, konten,
+  jadwal, auth). Yang ditemukan ngaco langsung diperbaiki:
+  nominal setoran PBB terkunci ke tagihan (sebelumnya bebas — bisa LUNAS
+  padahal setor kurang); wilayah tujuan pengajuan perubahan data wajib
+  kombinasi dusun/RW/RT nyata dan RT tidak menyetujui perubahan data;
+  laporan ditolak wajib tanggapan & status final tidak dibuka lagi;
+  tambah jadwal hanya Super Admin/Kades/Kadus + tanggal divalidasi;
+  unggah arsip Kades boleh, tahun & URL dokumen divalidasi; gambar
+  konten/marketplace hanya `data:image/`/https; tambah penduduk manual
+  memvalidasi jenis kelamin & tanggal lahir; nomor HP daftar warga
+  divalidasi; akun warga meninggal tidak bisa login; nomor surat dihitung
+  dari nomor terbit tahun berjalan (bukan tanggal pengajuan); antrean
+  dashboard menghitung DIAJUKAN + DIPROSES.
+- Kolom baru `surat_keluar.catatan_admin`, `terakhir_diedit_oleh`,
+  `terakhir_diedit_pada` + status `PERLU_PERBAIKAN`/`DITOLAK`:
+  di MySQL/XAMPP lokal jalankan sekali `npx prisma db push`.
+
 ## v3 (19 Des 2026) — halaman publik terpisah, animasi 3D, histori penduduk
 
 - **Beranda = insight saja** (dashboard desa 3D melayang, menu cepat, statistik per dusun,

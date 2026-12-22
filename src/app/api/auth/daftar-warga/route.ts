@@ -20,7 +20,9 @@ export async function POST(req: Request) {
   }
   const ada = await prisma.akunWarga.findUnique({ where: { nik: penduduk.nik } });
   if (ada) return NextResponse.json({ error: "NIK ini sudah terdaftar. Silakan login, atau minta reset password ke perangkat desa." }, { status: 409 });
-  await prisma.akunWarga.create({ data: { nik: penduduk.nik, noHp: String(noHp), passwordHash: await bcrypt.hash(String(password), 10) } });
+  const hp = String(noHp).replace(/[^\d+]/g, "");
+  if (hp.replace(/\D/g, "").length < 9 || hp.length > 20) return NextResponse.json({ error: "Nomor HP tidak valid." }, { status: 400 });
+  await prisma.akunWarga.create({ data: { nik: penduduk.nik, noHp: hp, passwordHash: await bcrypt.hash(String(password), 10) } });
   await buatSesi({ tipe: "warga", nik: penduduk.nik, nama: penduduk.namaLengkap });
   return NextResponse.json({ ok: true, nama: penduduk.namaLengkap });
 }

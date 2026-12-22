@@ -21,6 +21,9 @@ export default function SuratPage() {
   const [preview, setPreview] = useState<any>(null);
   const [tab, setTab] = useState<"template" | "manual">("template");
   const [lampiranZoom, setLampiranZoom] = useState<any>(null);
+  // v9: panel Minta Perbaikan/Tolak (wajib alasan) + panel Edit isian admin.
+  const [aksiSurat, setAksiSurat] = useState<any>(null); // {id, status, catatan}
+  const [editSurat, setEditSurat] = useState<any>(null); // {id, perihal, keperluan, nilai}
 
   async function terbitkanTemplate(p: PayloadTemplate) {
     const kirim = (nikPemohon: string) => api<any>("/api/surat", {
@@ -68,13 +71,41 @@ export default function SuratPage() {
     } catch (err) { setPesan(err instanceof Error ? err.message : "Gagal membuat surat."); }
   }
 
-  async function proses(id: number, status: string) {
+  async function proses(id: number, status: string, catatan = "") {
     setPesan("");
     try {
-      const d = await api<any>("/api/surat", { method: "PATCH", body: JSON.stringify({ id, status }) });
-      setPesan(status === "SELESAI" ? `Selesai. Nomor surat: ${d.surat.nomorSurat}` : "Status diubah ke DIPROSES.");
+      const d = await api<any>("/api/surat", { method: "PATCH", body: JSON.stringify({ id, status, catatan }) });
+      setPesan(
+        status === "SELESAI" ? `Selesai. Nomor surat: ${d.surat.nomorSurat}`
+        : status === "PERLU_PERBAIKAN" ? "Dikembalikan ke warga untuk diperbaiki — catatan Anda terlihat di portal warga, warga bisa betulkan lalu kirim ulang."
+        : status === "DITOLAK" ? "Pengajuan ditolak. Alasannya terlihat oleh warga."
+        : "Status diubah ke DIPROSES.");
+      setAksiSurat(null);
       muat();
     } catch (err) { setPesan(err instanceof Error ? err.message : "Gagal memproses."); }
+  }
+
+  function bukaEdit(s: any) {
+    setAksiSurat(null);
+    setEditSurat({
+      id: s.id, perihal: s.perihal ?? "", keperluan: s.isiSuratJson?.keperluan ?? "",
+      isi: s.isiSuratJson?.isi ?? "",
+      nilai: { ...(s.isiSuratJson?.template?.nilai ?? {}) },
+      templateId: s.isiSuratJson?.template?.templateId ?? null,
+    });
+  }
+
+  async function simpanEdit() {
+    setPesan("");
+    try {
+      const d = await api<any>("/api/surat", {
+        method: "PATCH",
+        body: JSON.stringify({ id: editSurat.id, edit: { perihal: editSurat.perihal, keperluan: editSurat.keperluan, isi: editSurat.isi, nilai: editSurat.nilai } }),
+      });
+      setPesan(`Isian surat diperbaiki admin (${(d.fieldDiubah ?? []).join(", ")}). Perubahan tercatat atas nama Anda.`);
+      setEditSurat(null);
+      muat();
+    } catch (err) { setPesan(err instanceof Error ? err.message : "Gagal menyimpan edit."); }
   }
 
   const rt = data?.role === "RT";
@@ -198,11 +229,96 @@ export default function SuratPage() {
                         ))}
                       </div>
                     )}
-                    <div className="mt-2 flex gap-2">
+                    {s.catatanAdmin && ["PERLU_PERBAIKAN", "DITOLAK"].includes(s.statusPengajuan) && (
+                      <p className={`mt-2 rounded-xl p-2.5 text-xs font-semibold ${s.statusPengajuan === "DITOLAK" ? "bg-red-50 text-red-800" : "bg-orange-50 text-orange-900"}`}>
+                        {s.statusPengajuan === "DITOLAK" ? "Alasan penolakan" : "Catatan perbaikan untuk warga"}: {s.catatanAdmin}
+                      </p>
+                    )}
+                    {s.terakhirDieditOleh && (
+                      <p className="mt-1.5 text-xs text-slate-500">✏️ Terakhir diedit admin oleh {s.terakhirDieditOleh}{s.terakhirDieditPada ? ` · ${tanggal(s.terakhirDieditPada)}` : ""}</p>
+                    )}
+                    <div className="mt-2 flex flex-wrap gap-2">
                       {s.statusPengajuan === "DIAJUKAN_WARGA" && <button className="btn-ghost !px-3 !py-1.5 text-xs" onClick={() => proses(s.id, "DIPROSES")}>Proses</button>}
-                      {s.statusPengajuan !== "SELESAI" && <button className="btn !px-3 !py-1.5 text-xs" onClick={() => proses(s.id, "SELESAI")}>Selesaikan + Nomor</button>}
+                      {s.statusPengajuan === "PERLU_PERBAIKAN" && <button className="btn-ghost !px-3 !py-1.5 text-xs" onClick={() => proses(s.id, "DIPROSES")}>Ambil Alih & Proses</button>}
+                      {["DIAJUKAN_WARGA", "DIPROSES"].includes(s.statusPengajuan) && <button className="btn !px-3 !py-1.5 text-xs" onClick={() => proses(s.id, "SELESAI")}>Selesaikan + Nomor</button>}
+                      {["DIAJUKAN_WARGA", "DIPROSES"].includes(s.statusPengajuan) && (
+                        <button className="rounded-xl bg-orange-100 px-3 py-1.5 text-xs font-bold text-orange-900 transition active:scale-95"
+                          onClick={() => { setEditSurat(null); setAksiSurat({ id: s.id, status: "PERLU_PERBAIKAN", catatan: "" }); }}>↩️ Minta Perbaikan</button>
+                      )}
+                      {!["SELESAI", "DITOLAK"].includes(s.statusPengajuan) && (
+                        <>
+                          <button className="btn-ghost !px-3 !py-1.5 text-xs" onClick={() => bukaEdit(s)}>✏️ Edit Isian</button>
+                          <button className="rounded-xl bg-red-100 px-3 py-1.5 text-xs font-bold text-red-800 transition active:scale-95"
+                            onClick={() => { setEditSurat(null); setAksiSurat({ id: s.id, status: "DITOLAK", catatan: "" }); }}>✕ Tolak</button>
+                        </>
+                      )}
                       <button className="btn-ghost !px-3 !py-1.5 text-xs" onClick={() => setPreview(s)}>Preview / Cetak</button>
                     </div>
+                    {aksiSurat?.id === s.id && (
+                      <div className={`mt-3 rounded-2xl border p-3.5 ${aksiSurat.status === "DITOLAK" ? "border-red-200 bg-red-50/60" : "border-orange-200 bg-orange-50/60"}`}>
+                        <p className="text-sm font-extrabold">{aksiSurat.status === "DITOLAK" ? "Tolak pengajuan ini?" : "Minta warga memperbaiki isian"}</p>
+                        <p className="mt-0.5 text-xs text-slate-600">
+                          {aksiSurat.status === "DITOLAK"
+                            ? "Penolakan bersifat final. Alasan wajib diisi dan terlihat oleh warga."
+                            : "Catatan wajib diisi dan terlihat warga. Warga membetulkan isiannya di portal lalu kirim ulang — tidak mulai dari nol."}
+                        </p>
+                        <textarea className="input mt-2.5" rows={3} autoFocus
+                          placeholder={aksiSurat.status === "DITOLAK" ? "Alasan penolakan (wajib), mis. KTP tidak cocok dengan pemohon…" : "Apa yang harus dibetulkan (wajib), mis. batas tanah sebelah utara masih kosong / salah…"}
+                          value={aksiSurat.catatan} onChange={(e) => setAksiSurat({ ...aksiSurat, catatan: e.target.value })} />
+                        <div className="mt-2.5 flex gap-2">
+                          <button className={`rounded-xl px-4 py-2 text-sm font-bold text-white transition active:scale-95 disabled:opacity-40 ${aksiSurat.status === "DITOLAK" ? "bg-red-600" : "bg-orange-600"}`}
+                            disabled={aksiSurat.catatan.trim().length < 3}
+                            onClick={() => proses(s.id, aksiSurat.status, aksiSurat.catatan.trim())}>
+                            {aksiSurat.catatan.trim().length < 3 ? "Isi alasan dulu" : aksiSurat.status === "DITOLAK" ? "Ya, Tolak Pengajuan" : "Kirim ke Warga untuk Diperbaiki"}
+                          </button>
+                          <button className="btn-ghost text-sm" onClick={() => setAksiSurat(null)}>Batal</button>
+                        </div>
+                      </div>
+                    )}
+                    {editSurat?.id === s.id && (
+                      <div className="mt-3 rounded-2xl border border-teal-200 bg-teal-50/50 p-3.5">
+                        <p className="text-sm font-extrabold">✏️ Edit isian surat (admin)</p>
+                        <p className="mt-0.5 text-xs text-slate-600">Betulkan yang salah ketik. Perubahan tercatat atas nama Anda dan hanya bisa sebelum surat selesai/ditolak.</p>
+                        <div className="mt-3 grid gap-3">
+                          <div><label className="label">Perihal</label>
+                            <input className="input" value={editSurat.perihal} onChange={(e) => setEditSurat({ ...editSurat, perihal: e.target.value })} /></div>
+                          {editSurat.templateId && templateById(editSurat.templateId) ? (
+                            <div className="grid gap-3 sm:grid-cols-2">
+                              {templateById(editSurat.templateId)!.fields.map((fld) => (
+                                <div key={fld.kunci} className={fld.tipe === "textarea" ? "sm:col-span-2" : ""}>
+                                  <label className="label">{fld.label}{fld.wajib ? " *" : ""}</label>
+                                  {fld.tipe === "textarea" ? (
+                                    <textarea className="input" rows={3} value={editSurat.nilai[fld.kunci] ?? ""}
+                                      onChange={(e) => setEditSurat({ ...editSurat, nilai: { ...editSurat.nilai, [fld.kunci]: e.target.value } })} />
+                                  ) : fld.tipe === "pilihan" ? (
+                                    <select className="input" value={editSurat.nilai[fld.kunci] ?? ""}
+                                      onChange={(e) => setEditSurat({ ...editSurat, nilai: { ...editSurat.nilai, [fld.kunci]: e.target.value } })}>
+                                      <option value="">— pilih —</option>
+                                      {fld.pilihan?.map((o) => <option key={o}>{o}</option>)}
+                                    </select>
+                                  ) : (
+                                    <input className="input" type={fld.tipe === "tanggal" ? "date" : fld.tipe === "angka" ? "number" : "text"}
+                                      value={editSurat.nilai[fld.kunci] ?? ""}
+                                      onChange={(e) => setEditSurat({ ...editSurat, nilai: { ...editSurat.nilai, [fld.kunci]: e.target.value } })} />
+                                  )}
+                                </div>
+                              ))}
+                            </div>
+                          ) : (
+                            <>
+                              <div><label className="label">Keperluan</label>
+                                <input className="input" value={editSurat.keperluan} onChange={(e) => setEditSurat({ ...editSurat, keperluan: e.target.value })} /></div>
+                              <div><label className="label">Isi surat</label>
+                                <textarea className="input" rows={3} value={editSurat.isi} onChange={(e) => setEditSurat({ ...editSurat, isi: e.target.value })} /></div>
+                            </>
+                          )}
+                        </div>
+                        <div className="mt-3 flex gap-2">
+                          <button className="btn text-sm" onClick={simpanEdit}>Simpan Perbaikan</button>
+                          <button className="btn-ghost text-sm" onClick={() => setEditSurat(null)}>Batal</button>
+                        </div>
+                      </div>
+                    )}
                   </li>
                 ))}
               </ul>

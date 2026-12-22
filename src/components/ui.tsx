@@ -394,6 +394,7 @@ export function StatusBadge({ status }: { status: string }) {
     LUNAS: "bg-emerald-100 text-emerald-800", BELUM_BAYAR: "bg-red-100 text-red-700",
     SELESAI: "bg-emerald-100 text-emerald-800", DIPROSES: "bg-amber-100 text-amber-800",
     DIAJUKAN_WARGA: "bg-sky-100 text-sky-800", DRAFT: "bg-slate-200 text-slate-700",
+    PERLU_PERBAIKAN: "bg-orange-100 text-orange-800",
     PENDING: "bg-amber-100 text-amber-800", DISETUJUI: "bg-emerald-100 text-emerald-800", DITOLAK: "bg-red-100 text-red-700",
     AKTIF: "bg-emerald-100 text-emerald-800", PINDAH: "bg-amber-100 text-amber-800", MENINGGAL: "bg-slate-200 text-slate-700",
     MENUNGGU_RT: "bg-sky-100 text-sky-800", MENUNGGU_DESA: "bg-amber-100 text-amber-800",
@@ -401,6 +402,7 @@ export function StatusBadge({ status }: { status: string }) {
   };
   const label: Record<string, string> = {
     MENUNGGU_RT: "MENUNGGU RT", MENUNGGU_DESA: "MENUNGGU DESA", DIAJUKAN_WARGA: "DIAJUKAN WARGA",
+    PERLU_PERBAIKAN: "PERLU PERBAIKAN",
   };
   return <span className={`badge ${warna[status] ?? "bg-slate-100 text-slate-700"}`}>{label[status] ?? status.replaceAll("_", " ")}</span>;
 }

@@ -48,6 +48,10 @@ enum StatusSurat {
   DRAFT
   DIAJUKAN_WARGA
   DIPROSES
+  // v9: admin minta warga memperbaiki isian (wajib alasan, terlihat warga,
+  // warga bisa betulkan lalu kirim ulang) atau menolak pengajuan.
+  PERLU_PERBAIKAN
+  DITOLAK
   SELESAI
 }
 
@@ -226,6 +230,12 @@ model SuratKeluar {
   fotoKtp         String?     @map("foto_ktp") @db.Text
   fotoKk          String?     @map("foto_kk") @db.Text
   statusPengajuan StatusSurat @default(DRAFT) @map("status_pengajuan")
+  // v9: alasan Minta Perbaikan / Tolak dari admin (terlihat warga), dan
+  // jejak edit admin atas isian warga (siapa + kapan; detail field di
+  // isiSuratJson.riwayatEdit). Edit hanya sebelum status final.
+  catatanAdmin    String?     @map("catatan_admin") @db.Text
+  terakhirDieditOleh String?  @map("terakhir_diedit_oleh") @db.VarChar(120)
+  terakhirDieditPada DateTime? @map("terakhir_diedit_pada")
   createdBy       Int?        @map("created_by")
   pembuat         User?       @relation("PembuatSurat", fields: [createdBy], references: [id])
   createdAt       DateTime    @default(now()) @map("created_at")

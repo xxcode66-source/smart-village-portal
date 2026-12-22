@@ -166,6 +166,12 @@ model SuratKeluar {
   fotoKtp         String?     @map("foto_ktp")
   fotoKk          String?     @map("foto_kk")
   statusPengajuan String @default("DRAFT") @map("status_pengajuan")
+  // v9: alasan Minta Perbaikan / Tolak dari admin (terlihat warga), dan
+  // jejak edit admin atas isian warga (siapa + kapan; detail field di
+  // isiSuratJson.riwayatEdit). Edit hanya sebelum status final.
+  catatanAdmin    String?     @map("catatan_admin")
+  terakhirDieditOleh String?  @map("terakhir_diedit_oleh")
+  terakhirDieditPada DateTime? @map("terakhir_diedit_pada")
   createdBy       Int?        @map("created_by")
   pembuat         User?       @relation("PembuatSurat", fields: [createdBy], references: [id])
   createdAt       DateTime    @default(now()) @map("created_at")
