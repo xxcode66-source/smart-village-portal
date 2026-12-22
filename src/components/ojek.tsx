@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Kartu, Loading, StatusBadge, PesanSukses, api, fotoKeDataUrl } from "@/components/ui";
 import { rupiah, tanggalWaktu, linkWa } from "@/lib/format";
@@ -9,6 +9,43 @@ export const LABEL_JENIS_OJEK: Record<string, string> = {
   ANTAR_ORANG: "🧍 Antar Orang",
   ANTAR_BARANG: "📦 Antar Barang",
   TITIP_BELANJA: "🛒 Titip Belanja",
+};
+
+/** Bunyi bel singkat + getar HP. Audio bisa diblokir browser sebelum ada
+ *  interaksi pengguna — kegagalan diabaikan, banner tetap tampil. */
+function bunyiDanGetar() {
+  try { navigator.vibrate?.([200, 100, 200]); } catch { /* abaikan */ }
+  try {
+    const Ctx = window.AudioContext || (window as any).webkitAudioContext;
+    if (!Ctx) return;
+    const ctx = new Ctx();
+    [880, 1174].forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.12, ctx.currentTime + i * 0.18);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.18 + 0.35);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(ctx.currentTime + i * 0.18);
+      osc.stop(ctx.currentTime + i * 0.18 + 0.4);
+    });
+  } catch { /* abaikan */ }
+}
+
+function notifikasiBrowser(judul: string, isi: string) {
+  try {
+    if ("Notification" in window && Notification.permission === "granted") {
+      new Notification(judul, { body: isi, tag: "ojek-desa" });
+    }
+  } catch { /* abaikan */ }
+}
+
+const LABEL_STATUS_ORDER: Record<string, string> = {
+  MENCARI_DRIVER: "mencari driver",
+  DIAMBIL: "sudah diambil driver",
+  DIANTAR: "sedang diantar",
+  SELESAI: "selesai",
+  BATAL: "dibatalkan",
 };
 
 export function KartuOrderOjek({ o, aksi }: { o: any; aksi?: React.ReactNode }) {
@@ -54,17 +91,85 @@ export function PanelOjek() {
   const [form, setForm] = useState({ jenis: "ANTAR_ORANG", titikJemput: "", tujuan: "", zona: "", noWaPemesan: "", catatan: "" });
   const [driverForm, setDriverForm] = useState({ motor: "", platNomor: "", noWa: "", fotoUrl: "" });
   const [tampilDriverForm, setTampilDriverForm] = useState(false);
+  const [banner, setBanner] = useState("");
+  const [izinNotif, setIzinNotif] = useState<string>(
+    typeof window !== "undefined" && "Notification" in window ? Notification.permission : "unsupported",
+  );
+  const [terakhirMuat, setTerakhirMuat] = useState<Date | null>(null);
+  // Baseline untuk mendeteksi perubahan antar-refresh (bukan muatan pertama).
+  const orderTersediaRef = useRef<Set<number> | null>(null);
+  const statusOrderSayaRef = useRef<Map<number, string> | null>(null);
 
   const muat = useCallback(async () => {
     try {
       const d = await api<any>("/api/ojek");
+      // Deteksi order baru untuk driver online.
+      const tersedia: any[] = d.orderTersedia ?? [];
+      if (orderTersediaRef.current) {
+        const baru = tersedia.filter((o) => !orderTersediaRef.current!.has(o.id));
+        if (baru.length > 0) {
+          const o = baru[0];
+          const teks = `🔔 Order baru masuk! ${LABEL_JENIS_OJEK[o.jenis] ?? o.jenis} · jemput ${o.titikJemput} → ${o.tujuan} · ${rupiah(o.tarif)}. Ambil di panel driver di bawah sebelum diambil driver lain.`;
+          setBanner(teks);
+          bunyiDanGetar();
+          notifikasiBrowser("🛵 Order Ojek Desa Baru", `${o.titikJemput} → ${o.tujuan} · ${rupiah(o.tarif)}`);
+        }
+      }
+      orderTersediaRef.current = new Set(tersedia.map((o) => o.id));
+      // Deteksi perubahan status order saya (pemesan).
+      const saya: any[] = d.orderSaya ?? [];
+      if (statusOrderSayaRef.current) {
+        for (const o of saya) {
+          const sebelum = statusOrderSayaRef.current.get(o.id);
+          if (sebelum && sebelum !== o.status) {
+            const teks = `🔔 Order ${o.kodeTiket} sekarang ${LABEL_STATUS_ORDER[o.status] ?? o.status}${o.driver ? ` — driver ${o.driver.nama}` : ""}.`;
+            setBanner(teks);
+            bunyiDanGetar();
+            notifikasiBrowser("🛵 Status Order Ojek", teks.replace("🔔 ", ""));
+          }
+        }
+      }
+      statusOrderSayaRef.current = new Map(saya.map((o) => [o.id, o.status]));
       setData(d);
+      setTerakhirMuat(new Date());
       setForm((f) => ({ ...f, zona: f.zona || d.tarif?.[0]?.zona || "" }));
     } catch (e) {
       setPesan(e instanceof Error ? e.message : "Gagal memuat ojek desa.");
     }
   }, []);
   useEffect(() => { muat(); }, [muat]);
+
+  // Auto-refresh tiap 15 detik selama halaman terbuka (jeda saat tab
+  // disembunyikan), plus refresh seketika saat tab kembali difokuskan.
+  // Inilah cara driver/pemesan tahu ada perubahan tanpa refresh manual.
+  useEffect(() => {
+    const interval = setInterval(() => {
+      if (document.visibilityState === "visible") muat();
+    }, 15000);
+    const saatFokus = () => { if (document.visibilityState === "visible") muat(); };
+    document.addEventListener("visibilitychange", saatFokus);
+    window.addEventListener("focus", saatFokus);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", saatFokus);
+      window.removeEventListener("focus", saatFokus);
+    };
+  }, [muat]);
+
+  async function aktifkanNotifikasi() {
+    if (!("Notification" in window)) { setIzinNotif("unsupported"); return; }
+    try {
+      const hasil = await Notification.requestPermission();
+      setIzinNotif(hasil);
+      if (hasil === "granted") {
+        bunyiDanGetar();
+        notifikasiBrowser("🔔 Notifikasi Ojek Desa aktif", "Order baru & perubahan status akan muncul di sini selama halaman ini terbuka.");
+        setBanner("🔔 Notifikasi aktif. Selama halaman Ojek ini terbuka, order baru akan berbunyi, bergetar, dan muncul sebagai notifikasi.");
+      } else {
+        setBanner("Notifikasi browser belum diizinkan. Banner + bunyi di halaman ini tetap jalan selama halaman terbuka.");
+      }
+    } catch { setIzinNotif(Notification.permission); }
+  }
 
   async function kirim(fn: () => Promise<any>, sukses: string) {
     setPesan("");
@@ -86,6 +191,48 @@ export function PanelOjek() {
   return (
     <div className="space-y-4">
       <PesanSukses pesan={pesan} />
+      {banner && (
+        <div role="alert" className="flex items-start gap-3 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3.5 shadow-sm">
+          <p className="flex-1 text-sm leading-relaxed font-semibold text-amber-950">{banner}</p>
+          <button type="button" aria-label="Tutup pemberitahuan" onClick={() => setBanner("")}
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-amber-700 transition hover:bg-amber-100">✕</button>
+        </div>
+      )}
+
+      {/* Cara tahu ada pesanan — transparan soal batasnya */}
+      <Kartu>
+        <h2 className="font-extrabold text-emerald-950">🔔 Cara Driver Tahu Ada Pesanan</h2>
+        <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm leading-relaxed text-slate-600">
+          <li>Warga order → order masuk antrean <strong>Mencari Driver</strong>.</li>
+          <li>Driver yang <strong>online</strong> dan membuka halaman ini melihatnya di panel <strong>Order Menunggu Driver</strong> — halaman <strong>auto-refresh tiap 15 detik</strong>, order baru memicu <strong>banner + bunyi + getar</strong> (dan notifikasi browser bila diizinkan).</li>
+          <li>Driver menekan <strong>Ambil Order Ini</strong> (siapa cepat, dia dapat — sistem mengunci order), lalu chat WA pemesan.</li>
+        </ol>
+        <p className="mt-2 text-sm leading-relaxed text-slate-500">
+          Catatan jujur: belum ada WA/push otomatis ke HP driver saat aplikasi tertutup — itu butuh layanan WA gateway
+          atau push notification berbayar/berizin khusus. Selama belum ada, driver online sebaiknya membiarkan halaman ini terbuka.
+        </p>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          {izinNotif === "granted" ? (
+            <span className="rounded-xl bg-teal-50 px-4 py-2.5 text-sm font-extrabold text-teal-800 ring-1 ring-teal-100">✅ Notifikasi browser aktif</span>
+          ) : izinNotif === "unsupported" ? (
+            <span className="rounded-xl bg-slate-100 px-4 py-2.5 text-sm font-semibold text-slate-600">Browser ini tidak mendukung notifikasi — banner + bunyi tetap jalan.</span>
+          ) : (
+            <button type="button" onClick={aktifkanNotifikasi}
+              className="min-h-11 rounded-xl bg-amber-600 px-4 py-2.5 text-sm font-extrabold text-white shadow-sm transition hover:bg-amber-700 active:scale-95">
+              🔔 Aktifkan Notifikasi Order
+            </button>
+          )}
+          <button type="button" onClick={() => muat()}
+            className="min-h-11 rounded-xl bg-slate-100 px-4 py-2.5 text-sm font-extrabold text-slate-700 ring-1 ring-slate-200 transition hover:bg-slate-200 active:scale-95">
+            ↻ Refresh Sekarang
+          </button>
+          {terakhirMuat && (
+            <span className="text-xs text-slate-400">
+              Terakhir diperbarui {terakhirMuat.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", second: "2-digit" })} · auto-refresh 15 dtk
+            </span>
+          )}
+        </div>
+      </Kartu>
 
       {/* Tarif zona */}
       <Kartu>

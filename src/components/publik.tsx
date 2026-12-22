@@ -112,21 +112,25 @@ export function KartuBerita({ b, delay = 0, besar = false }: { b: any; delay?: n
     <motion.article
       initial={{ opacity: 0, y: 16 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-40px" }}
       transition={{ delay, duration: 0.35 }}
-      className="kartu-3d group flex h-full flex-col overflow-hidden rounded-3xl border border-slate-200/90 bg-white shadow-sm"
+      className="kartu-3d group relative flex h-full flex-col overflow-hidden rounded-3xl border border-slate-200/90 bg-white shadow-sm transition hover:shadow-md focus-within:ring-2 focus-within:ring-teal-600"
     >
-      <Link href={`/berita/${b.id}`} className="block">
+      <div className="overflow-hidden [&_img]:transition [&_img]:duration-300 group-hover:[&_img]:scale-[1.03]">
         <GambarKonten src={b.gambarUrl} judul={b.judul} kategori={b.kategori} tinggi={besar ? "h-56 sm:h-72" : "h-36 sm:h-40"} />
-      </Link>
+      </div>
       <div className="flex flex-1 flex-col p-4 sm:p-5">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <span className="badge bg-amber-100 text-amber-800">{b.kategori}</span>
-          <span className="text-xs text-slate-400">{tanggal(b.createdAt)}</span>
+          <time className="text-xs text-slate-400" dateTime={b.createdAt}>{tanggal(b.createdAt)}</time>
         </div>
-        <Link href={`/berita/${b.id}`}>
-          <h3 className={`mt-2 leading-snug font-extrabold text-emerald-950 transition group-hover:text-teal-700 ${besar ? "text-2xl" : "text-[17px]"}`}>{b.judul}</h3>
-        </Link>
+        <h3 className={`mt-2 leading-snug font-extrabold text-emerald-950 transition group-hover:text-teal-700 ${besar ? "text-2xl" : "text-[17px]"}`}>
+          {/* Tautan membentang: seluruh kartu bisa diklik/diketuk, tetap satu tautan untuk pembaca layar */}
+          <Link href={`/berita/${b.id}`} className="after:absolute after:inset-0 after:content-[''] focus:outline-none">{b.judul}</Link>
+        </h3>
         <p className={`mt-1.5 text-sm leading-relaxed text-slate-500 ${besar ? "line-clamp-3" : "line-clamp-2"}`}>{b.ringkasan}</p>
-        <p className="mt-auto pt-3 text-xs text-slate-400">✍️ {b.penulis} · {NAMA_DESA}</p>
+        <div className="mt-auto flex items-center justify-between gap-2 pt-3">
+          <p className="min-w-0 truncate text-xs text-slate-400">✍️ {b.penulis}</p>
+          <span className="shrink-0 text-sm font-extrabold text-teal-700" aria-hidden>Baca selengkapnya →</span>
+        </div>
       </div>
     </motion.article>
   );
