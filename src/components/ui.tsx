@@ -17,14 +17,24 @@ export function Logo({ gelap = false }: { gelap?: boolean }) {
   );
 }
 
-const NAV_PUBLIK = [
-  ["/", "Beranda", "🏠"], ["/visi-misi", "Visi Misi", "🎯"], ["/struktur-organisasi", "Perangkat Desa", "🏛️"],
-  ["/layanan", "Layanan", "✉️"], ["/cek-status", "Cek Status", "🔎"],
-  ["/berita", "Berita", "📰"], ["/galeri", "Galeri", "🖼️"], ["/marketplace", "Marketplace", "🛍️"],
-  ["/ojek", "Ojek Desa", "🛵"], ["/agenda", "Agenda", "🗓️"],
+// v13 navbar publik (Bos: "jelek banget") — dibenahi total:
+// Desktop: 5 menu utama saja, sisanya masuk dropdown "Jelajahi",
+// tanpa emoji berjejer, satu tombol Portal Warga yang jelas.
+// HP: header ringkas (logo + Portal Warga + hamburger drawer
+// berkelompok); chip menu geser yang dobel dengan bottom nav DIBUANG.
+// Bottom nav HP tetap 5, tapi bersih tanpa tombol tengah raksasa.
+const NAV_UTAMA = [
+  ["/", "Beranda"], ["/layanan", "Layanan"], ["/marketplace", "Marketplace"],
+  ["/ojek", "Ojek Desa"], ["/berita", "Berita"],
 ] as const;
-
-// Bottom nav HP ala aplikasi (5 menu utama, Marketplace di tengah menonjol).
+const NAV_JELAJAHI = [
+  ["/visi-misi", "Visi & Misi", "Arah dan tujuan pembangunan desa"],
+  ["/struktur-organisasi", "Perangkat Desa", "Kepala desa sampai ketua RT"],
+  ["/galeri", "Galeri Desa", "Foto kegiatan dan pembangunan"],
+  ["/agenda", "Agenda Desa", "Musdes, posyandu, kerja bakti"],
+  ["/cek-status", "Cek Status Pengajuan", "Pantau surat/laporan/order pakai kode tiket"],
+  ["/driver", "Dashboard Driver", "Khusus driver ojek & antar desa"],
+] as const;
 const NAV_BAWAH = [
   ["/", "Beranda", "🏠"], ["/berita", "Berita", "📰"], ["/marketplace", "Toko", "🛍️"],
   ["/ojek", "Ojek", "🛵"], ["/layanan", "Layanan", "✉️"],
@@ -32,49 +42,139 @@ const NAV_BAWAH = [
 
 export function NavPublik() {
   const pathname = usePathname();
+  const [jelajahiBuka, setJelajahiBuka] = useState(false);
+  const [drawerBuka, setDrawerBuka] = useState(false);
   const aktif = (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
+  const jelajahiAktif = NAV_JELAJAHI.some(([href]) => aktif(href));
+
+  useEffect(() => { setJelajahiBuka(false); setDrawerBuka(false); }, [pathname]);
+  useEffect(() => {
+    if (!drawerBuka) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setDrawerBuka(false); };
+    window.addEventListener("keydown", onKey);
+    document.body.style.overflow = "hidden";
+    return () => { window.removeEventListener("keydown", onKey); document.body.style.overflow = ""; };
+  }, [drawerBuka]);
+
+  const kelasMenu = (href: string) =>
+    `relative rounded-full px-4 py-2 text-[15px] font-semibold transition ${
+      aktif(href) ? "bg-teal-700 text-white shadow-sm" : "text-slate-600 hover:bg-teal-50 hover:text-teal-800"
+    }`;
+
   return (
     <>
-      <header className="no-print sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3">
-          <Link href="/"><Logo /></Link>
-          {/* PC/laptop: menu lengkap di atas */}
-          <nav className="hidden items-center gap-1 text-sm font-semibold text-slate-600 lg:flex" aria-label="Menu utama">
-            {NAV_PUBLIK.map(([href, label, ikon]) => (
-              <Link key={href} href={href} aria-current={aktif(href) ? "page" : undefined}
-                className={`rounded-full px-3.5 py-2 transition ${aktif(href) ? "bg-teal-700 text-white shadow-sm" : "hover:bg-teal-50 hover:text-teal-800"}`}>
-                <span aria-hidden className="mr-1">{ikon}</span>{label}
+      <header className="no-print sticky top-0 z-30 border-b border-slate-200/70 bg-white/92 shadow-[0_1px_12px_rgb(6_78_59/0.06)] backdrop-blur-md">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6">
+          <Link href="/" aria-label="Smart Village Portal — Beranda" className="shrink-0"><Logo /></Link>
+
+          {/* Desktop: menu utama ramping + dropdown Jelajahi */}
+          <nav className="hidden items-center gap-1 lg:flex" aria-label="Menu utama">
+            {NAV_UTAMA.map(([href, label]) => (
+              <Link key={href} href={href} aria-current={aktif(href) ? "page" : undefined} className={kelasMenu(href)}>
+                {label}
               </Link>
             ))}
+            <div className="relative">
+              <button type="button" aria-expanded={jelajahiBuka} aria-haspopup="true"
+                onClick={() => setJelajahiBuka((v) => !v)}
+                className={`flex items-center gap-1.5 rounded-full px-4 py-2 text-[15px] font-semibold transition ${
+                  jelajahiAktif ? "bg-teal-700 text-white shadow-sm" : "text-slate-600 hover:bg-teal-50 hover:text-teal-800"
+                }`}>
+                Jelajahi
+                <span aria-hidden className={`text-[10px] transition-transform ${jelajahiBuka ? "rotate-180" : ""}`}>▼</span>
+              </button>
+              {jelajahiBuka && (
+                <>
+                  <button type="button" aria-label="Tutup menu Jelajahi" className="fixed inset-0 z-10 cursor-default"
+                    onClick={() => setJelajahiBuka(false)} />
+                  <div className="absolute right-0 z-20 mt-2 w-80 overflow-hidden rounded-2xl border border-slate-200 bg-white p-2 shadow-xl">
+                    {NAV_JELAJAHI.map(([href, label, sub]) => (
+                      <Link key={href} href={href} aria-current={aktif(href) ? "page" : undefined}
+                        className={`block rounded-xl px-3.5 py-2.5 transition hover:bg-teal-50 ${aktif(href) ? "bg-teal-50" : ""}`}>
+                        <span className={`block text-sm font-bold ${aktif(href) ? "text-teal-800" : "text-emerald-950"}`}>{label}</span>
+                        <span className="block text-xs text-slate-500">{sub}</span>
+                      </Link>
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
           </nav>
-          <nav className="flex shrink-0 items-center gap-2 text-sm font-semibold">
-            <Link className="btn-ghost hidden !px-3 !py-2 sm:inline-flex" href="/login-admin">Perangkat Desa</Link>
-            <Link className="btn !px-3.5 !py-2" href="/login-warga">Portal Warga</Link>
-          </nav>
-        </div>
-        {/* HP/tablet: chip menu bisa digeser */}
-        <nav className="tanpa-scrollbar flex gap-1.5 overflow-x-auto px-3 pb-2.5 text-[13px] font-semibold text-slate-600 lg:hidden" aria-label="Menu utama">
-          {NAV_PUBLIK.map(([href, label, ikon]) => (
-            <Link key={href} href={href} aria-current={aktif(href) ? "page" : undefined}
-              className={`whitespace-nowrap rounded-full px-3 py-1.5 transition active:scale-95 ${aktif(href) ? "bg-teal-700 text-white" : "bg-slate-100"}`}>
-              <span aria-hidden className="mr-1">{ikon}</span>{label}
+
+          <div className="flex shrink-0 items-center gap-2">
+            <Link href="/login-admin"
+              className="hidden rounded-full px-3.5 py-2 text-sm font-semibold text-slate-500 transition hover:bg-slate-100 hover:text-emerald-950 md:block">
+              Perangkat Desa
             </Link>
-          ))}
-          <Link href="/login-admin" className="whitespace-nowrap rounded-full bg-amber-100 px-3 py-1.5 text-amber-900">Perangkat Desa</Link>
-        </nav>
+            <Link href="/login-warga"
+              className="rounded-full bg-gradient-to-r from-teal-700 to-emerald-800 px-4 py-2.5 text-sm font-bold whitespace-nowrap text-white shadow-sm transition hover:shadow-md active:scale-95 sm:px-5">
+              Portal Warga
+            </Link>
+            {/* HP/tablet: hamburger */}
+            <button type="button" aria-label={drawerBuka ? "Tutup menu" : "Buka menu"} aria-expanded={drawerBuka}
+              onClick={() => setDrawerBuka((v) => !v)}
+              className="flex h-11 w-11 items-center justify-center rounded-full text-emerald-950 ring-1 ring-slate-200 transition active:scale-95 lg:hidden">
+              <span aria-hidden className="flex flex-col items-center gap-[5px]">
+                <span className={`block h-0.5 w-5 rounded bg-current transition-transform ${drawerBuka ? "translate-y-[7px] rotate-45" : ""}`} />
+                <span className={`block h-0.5 w-5 rounded bg-current transition-opacity ${drawerBuka ? "opacity-0" : ""}`} />
+                <span className={`block h-0.5 w-5 rounded bg-current transition-transform ${drawerBuka ? "-translate-y-[7px] -rotate-45" : ""}`} />
+              </span>
+            </button>
+          </div>
+        </div>
       </header>
-      {/* HP: bottom nav ala aplikasi Android */}
-      <nav className="no-print fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 backdrop-blur lg:hidden"
+
+      {/* HP/tablet: drawer menu berkelompok */}
+      {drawerBuka && (
+        <div className="no-print fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Menu portal desa">
+          <button type="button" aria-label="Tutup menu" className="absolute inset-0 bg-emerald-950/50 backdrop-blur-[2px]"
+            onClick={() => setDrawerBuka(false)} />
+          <motion.aside initial={{ x: "100%" }} animate={{ x: 0 }} transition={{ type: "spring", damping: 30, stiffness: 320 }}
+            className="absolute top-0 right-0 flex h-full w-[86%] max-w-sm flex-col overflow-y-auto bg-white shadow-2xl">
+            <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+              <Logo />
+              <button type="button" aria-label="Tutup menu" onClick={() => setDrawerBuka(false)}
+                className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 font-bold text-slate-700 active:scale-95">✕</button>
+            </div>
+            <nav className="flex-1 px-3 py-3" aria-label="Menu utama HP">
+              <p className="px-2 pt-1 pb-1.5 text-[11px] font-extrabold tracking-widest text-slate-400 uppercase">Menu Utama</p>
+              {NAV_UTAMA.map(([href, label]) => (
+                <Link key={href} href={href} aria-current={aktif(href) ? "page" : undefined}
+                  className={`flex min-h-12 items-center justify-between rounded-2xl px-3.5 py-3 text-[15px] font-bold transition active:scale-[0.98] ${
+                    aktif(href) ? "bg-teal-700 text-white" : "text-emerald-950 hover:bg-teal-50"
+                  }`}>
+                  {label}<span aria-hidden className={aktif(href) ? "text-teal-200" : "text-slate-300"}>›</span>
+                </Link>
+              ))}
+              <p className="px-2 pt-4 pb-1.5 text-[11px] font-extrabold tracking-widest text-slate-400 uppercase">Jelajahi Desa</p>
+              {NAV_JELAJAHI.map(([href, label, sub]) => (
+                <Link key={href} href={href} aria-current={aktif(href) ? "page" : undefined}
+                  className={`block rounded-2xl px-3.5 py-2.5 transition active:scale-[0.98] ${aktif(href) ? "bg-teal-50" : "hover:bg-teal-50"}`}>
+                  <span className={`block text-[15px] font-bold ${aktif(href) ? "text-teal-800" : "text-emerald-950"}`}>{label}</span>
+                  <span className="block text-xs text-slate-500">{sub}</span>
+                </Link>
+              ))}
+            </nav>
+            <div className="space-y-2 border-t border-slate-100 p-4" style={{ paddingBottom: "calc(1rem + env(safe-area-inset-bottom))" }}>
+              <Link href="/login-warga" className="flex min-h-12 items-center justify-center rounded-2xl bg-gradient-to-r from-teal-700 to-emerald-800 px-5 py-3 font-bold text-white shadow-sm active:scale-[0.98]">
+                Masuk Portal Warga
+              </Link>
+              <Link href="/login-admin" className="flex min-h-12 items-center justify-center rounded-2xl bg-slate-100 px-5 py-3 font-bold text-slate-700 active:scale-[0.98]">
+                Perangkat Desa (RT/RW/Kadus/Admin)
+              </Link>
+            </div>
+          </motion.aside>
+        </div>
+      )}
+
+      {/* HP: bottom nav bersih, 5 menu */}
+      <nav className="no-print fixed inset-x-0 bottom-0 z-40 border-t border-slate-200/80 bg-white/95 backdrop-blur lg:hidden"
         style={{ paddingBottom: "env(safe-area-inset-bottom)" }} aria-label="Menu bawah">
         <div className="mx-auto grid max-w-md grid-cols-5">
-          {NAV_BAWAH.map(([href, label, ikon], i) => (
+          {NAV_BAWAH.map(([href, label, ikon]) => (
             <Link key={href} href={href} aria-current={aktif(href) ? "page" : undefined}
               className={`flex flex-col items-center gap-0.5 py-2 text-[11px] font-semibold transition active:scale-95 ${aktif(href) ? "text-teal-700" : "text-slate-400"}`}>
-              {i === 2 ? (
-                <span aria-hidden className="-mt-5 flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-amber-500 to-orange-600 text-xl text-white shadow-lg ring-4 ring-white">{ikon}</span>
-              ) : (
-                <span aria-hidden className={`flex h-7 w-12 items-center justify-center rounded-full text-base ${aktif(href) ? "bg-teal-100" : ""}`}>{ikon}</span>
-              )}
+              <span aria-hidden className={`flex h-7 w-12 items-center justify-center rounded-full text-base ${aktif(href) ? "bg-teal-100" : ""}`}>{ikon}</span>
               {label}
             </Link>
           ))}
@@ -411,12 +511,12 @@ export function StatusBadge({ status }: { status: string }) {
     MENUNGGU_RT: "bg-sky-100 text-sky-800", MENUNGGU_DESA: "bg-amber-100 text-amber-800",
     BARU: "bg-sky-100 text-sky-800",
     MENUNGGU: "bg-amber-100 text-amber-800", NONAKTIF: "bg-slate-200 text-slate-700",
-    MENCARI_DRIVER: "bg-sky-100 text-sky-800", DIAMBIL: "bg-violet-100 text-violet-800",
+    MENUNGGU_TOKO: "bg-amber-100 text-amber-800", MENCARI_DRIVER: "bg-sky-100 text-sky-800", DIAMBIL: "bg-violet-100 text-violet-800",
     DIANTAR: "bg-amber-100 text-amber-800", BATAL: "bg-red-100 text-red-700",
   };
   const label: Record<string, string> = {
     MENUNGGU_RT: "MENUNGGU RT", MENUNGGU_DESA: "MENUNGGU DESA", DIAJUKAN_WARGA: "DIAJUKAN WARGA",
-    PERLU_PERBAIKAN: "PERLU PERBAIKAN", MENCARI_DRIVER: "MENCARI DRIVER",
+    PERLU_PERBAIKAN: "PERLU PERBAIKAN", MENUNGGU_TOKO: "MENUNGGU TOKO SIAP", MENCARI_DRIVER: "MENCARI DRIVER",
   };
   return <span className={`badge ${warna[status] ?? "bg-slate-100 text-slate-700"}`}>{label[status] ?? status.replaceAll("_", " ")}</span>;
 }

@@ -411,6 +411,9 @@ model ProdukUmkm {
   rw           String       @db.VarChar(10)
   rt           String       @db.VarChar(10)
   noWa         String       @map("no_wa") @db.VarChar(20)
+  // v13: pin titik ambil toko di peta (opsional; diisi penjual/admin).
+  latToko      Float?       @map("lat_toko")
+  lngToko      Float?       @map("lng_toko")
   status       StatusProduk @default(PENDING)
   catatanAdmin String?      @map("catatan_admin") @db.VarChar(255)
   createdAt    DateTime     @default(now()) @map("created_at")
@@ -575,6 +578,11 @@ model DriverOjek {
   fotoUrl        String?          @map("foto_url") @db.Text
   status         StatusDriverOjek @default(MENUNGGU)
   online         Boolean          @default(false)
+  // v12/v13: lokasi terakhir saat dashboard driver terbuka (izin browser).
+  // Dipakai hanya sebagai penimbang jarak dispatch, bukan tracking live.
+  lat            Float?
+  lng            Float?
+  lokasiPada     DateTime?        @map("lokasi_pada")
   catatanAdmin   String?          @map("catatan_admin") @db.Text
   diputuskanOleh String?          @map("diputuskan_oleh") @db.VarChar(120)
   diputuskanPada DateTime?        @map("diputuskan_pada")
@@ -602,9 +610,14 @@ enum JenisOrderOjek {
   ANTAR_ORANG
   ANTAR_BARANG
   TITIP_BELANJA
+  // v13: delivery marketplace (toko -> pembeli oleh driver desa).
+  DELIVERY_MARKETPLACE
 }
 
 enum StatusOrderOjek {
+  // v13 khusus delivery marketplace: pesanan masuk, menunggu toko
+  // menekan "Siap Diambil" sebelum dispatch ke driver dimulai.
+  MENUNGGU_TOKO
   MENCARI_DRIVER
   DIAMBIL
   DIANTAR
@@ -625,6 +638,26 @@ model OrderOjek {
   tarif        Int
   catatan      String?         @db.Text
   status       StatusOrderOjek @default(MENCARI_DRIVER)
+  // v12 dispatch adil: order ditawarkan eksklusif ke SATU driver selama
+  // 35 detik (tawaranDriverId + tawaranSampai), bukan antrean rebutan.
+  // ditolakDriverIds = daftar id driver yang menolak/timeout (CSV),
+  // supaya order tidak ditawarkan ulang ke orang yang sama.
+  tawaranDriverId  Int?      @map("tawaran_driver_id")
+  tawaranSampai    DateTime? @map("tawaran_sampai")
+  ditolakDriverIds String?   @map("ditolak_driver_ids") @db.Text
+  // v13 maps + marketplace delivery.
+  sumber         String  @default("OJEK") @db.VarChar(20) // OJEK | MARKETPLACE
+  produkId       Int?    @map("produk_id")
+  nikPenjual     String? @map("nik_penjual") @db.VarChar(16)
+  namaToko       String? @map("nama_toko") @db.VarChar(120)
+  ringkasanItem  String? @map("ringkasan_item") @db.VarChar(255)
+  areaAntar      String? @map("area_antar") @db.VarChar(120)
+  latAmbil       Float?  @map("lat_ambil")
+  lngAmbil       Float?  @map("lng_ambil")
+  latAntar       Float?  @map("lat_antar")
+  lngAntar       Float?  @map("lng_antar")
+  kodeAmbil      String? @map("kode_ambil") @db.VarChar(10)
+  kunciIdempoten String? @unique @map("kunci_idempoten") @db.VarChar(80)
   driverId     Int?            @map("driver_id")
   driver       DriverOjek?     @relation(fields: [driverId], references: [id])
   diambilPada  DateTime?       @map("diambil_pada")
@@ -635,5 +668,7 @@ model OrderOjek {
   @@index([status, createdAt])
   @@index([nikPemesan, createdAt])
   @@index([driverId, status])
+  @@index([tawaranDriverId, status])
+  @@index([nikPenjual, status])
   @@map("order_ojek")
 }

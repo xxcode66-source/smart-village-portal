@@ -3,7 +3,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { Loading } from "@/components/ui";
-import { usePublik, HalamanPublik, KartuProduk, Kosong } from "@/components/publik";
+import { usePublik, HalamanPublik, KartuProduk, Kosong, PanelPesananDelivery } from "@/components/publik";
 import { NAMA_DESA } from "@/lib/format";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -46,7 +46,7 @@ export default function MarketplacePage() {
           </motion.h1>
           <motion.p initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.14 }} className="mt-2 max-w-2xl text-sm text-orange-50 sm:text-base">
             Belanja produk UMKM tetangga sendiri: hasil tani, makanan, kerajinan, dan jasa.
-            Klik kartu produk untuk detailnya, klik gambarnya untuk zoom, lalu pesan langsung ke penjual lewat WhatsApp — tanpa perantara.
+            Klik kartu produk untuk detailnya, lalu pilih: chat WhatsApp penjual, atau pesan + diantar driver desa — driver mengambil di toko dan mengantar ke rumah Anda.
           </motion.p>
           <div className="relative mt-5 max-w-xl">
             <input
@@ -95,6 +95,8 @@ export default function MarketplacePage() {
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5">
           {tampil.map((p, i) => <KartuProduk key={p.id} p={p} delay={(i % 10) * 0.04} />)}
         </div>
+
+        <PanelPesananDelivery />
 
         {/* CTA jualan */}
         <section className="efek-kilau relative mt-12 overflow-hidden rounded-[2rem] bg-gradient-to-br from-teal-700 to-emerald-900 p-6 text-white shadow-xl sm:p-10">

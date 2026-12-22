@@ -3,14 +3,15 @@ import { prisma } from "@/lib/prisma";
 import { ambilSesi, wajibWarga } from "@/lib/auth";
 import { ambilTarifOjek, buatKodeTiket, hpValid, normalisasiHp } from "@/lib/kode";
 import { batasi, responsTerlaluBanyak } from "@/lib/rate-limit";
+import { prosesDispatch, tampilTawaran, koordinatValid } from "@/lib/dispatch";
 
-// v10b Ojek & Antar Desa.
-// GET: tarif zona + driver AKTIF yang sedang online (tanpa NIK), plus
-// order saya (warga login) dan order tersedia (bila login sebagai driver).
-// POST: warga order (antar orang/barang/titip belanja), bayar langsung
-// ke driver. PATCH: batal oleh pemesan, ambil/antar/selesai oleh driver.
-// Order diambil secara atomik (updateMany status MENCARI_DRIVER) supaya
-// tidak bisa diambil dua driver sekaligus.
+// v10b Ojek & Antar Desa, v12 dispatch adil.
+// GET: tarif zona + driver AKTIF yang sedang online (tanpa NIK), order
+// saya, dan tawaran eksklusif untuk saya bila saya driver online.
+// TIDAK ada lagi daftar order rebutan: server menawarkan order ke satu
+// driver bergilir 35 detik (lib/dispatch). POST: warga order, langsung
+// masuk dispatch. PATCH: batal pemesan; driver menerima hanya tawaran
+// untuknya (aksi AMBIL lama diteruskan ke aturan yang sama).
 const JENIS = ["ANTAR_ORANG", "ANTAR_BARANG", "TITIP_BELANJA"];
 
 function tampilDriver(d: {
@@ -24,6 +25,7 @@ function tampilDriver(d: {
 }
 
 export async function GET() {
+  await prosesDispatch();
   const sesi = await ambilSesi();
   const [tarif, driverOnline] = await Promise.all([
     ambilTarifOjek(),
@@ -35,7 +37,7 @@ export async function GET() {
   ]);
   let orderSaya: unknown[] = [];
   let driverSaya: unknown = null;
-  let orderTersedia: unknown[] = [];
+  let tawaranSaya: unknown = null;
   let orderDriver: unknown[] = [];
   if (sesi?.tipe === "warga") {
     orderSaya = await prisma.orderOjek.findMany({
@@ -52,11 +54,11 @@ export async function GET() {
     if (d) {
       driverSaya = { ...tampilDriver(d), catatanAdmin: d.catatanAdmin };
       if (d.status === "AKTIF" && d.online) {
-        orderTersedia = await prisma.orderOjek.findMany({
-          where: { status: "MENCARI_DRIVER", nikPemesan: { not: sesi.nik } },
+        const tawaran = await prisma.orderOjek.findFirst({
+          where: { status: "MENCARI_DRIVER", tawaranDriverId: d.id, tawaranSampai: { gt: new Date() } },
           orderBy: { createdAt: "asc" },
-          take: 30,
         });
+        tawaranSaya = tawaran ? tampilTawaran(tawaran, d.lat, d.lng) : null;
       }
       orderDriver = await prisma.orderOjek.findMany({
         where: { driverId: d.id },
@@ -70,7 +72,7 @@ export async function GET() {
     driverOnline: driverOnline.map(tampilDriver),
     orderSaya,
     driverSaya,
-    orderTersedia,
+    tawaranSaya,
     orderDriver,
     loginWarga: sesi?.tipe === "warga",
   });
@@ -94,8 +96,11 @@ export async function POST(req: Request) {
   const zona = tarif.find((t) => t.zona === String(b.zona));
   if (!zona) return NextResponse.json({ error: "Pilih zona tarif yang tersedia." }, { status: 400 });
   const berjalan = await prisma.orderOjek.count({
-    where: { nikPemesan: warga.nik, status: { in: ["MENCARI_DRIVER", "DIAMBIL", "DIANTAR"] } },
+    where: { nikPemesan: warga.nik, status: { in: ["MENUNGGU_TOKO", "MENCARI_DRIVER", "DIAMBIL", "DIANTAR"] } as never },
   });
+  const penduduk = await prisma.penduduk.findUnique({ where: { nik: warga.nik } });
+  const pinAmbil = koordinatValid(b.latAmbil, b.lngAmbil);
+  const pinAntar = koordinatValid(b.latAntar, b.lngAntar);
   if (berjalan >= 3)
     return NextResponse.json({ error: "Anda masih punya 3 order berjalan. Selesaikan/batalkan dulu sebelum order lagi." }, { status: 409 });
 
@@ -113,10 +118,17 @@ export async function POST(req: Request) {
           zona: zona.zona,
           tarif: zona.nominal,
           catatan: b.catatan ? String(b.catatan).slice(0, 1000) : null,
+          areaAntar: penduduk ? `${penduduk.dusun} RT ${penduduk.rt}/RW ${penduduk.rw}` : null,
+          latAmbil: pinAmbil?.lat ?? null,
+          lngAmbil: pinAmbil?.lng ?? null,
+          latAntar: pinAntar?.lat ?? null,
+          lngAntar: pinAntar?.lng ?? null,
           status: "MENCARI_DRIVER",
         },
       });
-      return NextResponse.json({ ok: true, order });
+      await prosesDispatch();
+      const segar = await prisma.orderOjek.findUnique({ where: { id: order.id } });
+      return NextResponse.json({ ok: true, order: segar ?? order });
     } catch (e) {
       if (coba === 4) throw e;
     }
@@ -137,7 +149,10 @@ export async function PATCH(req: Request) {
       return NextResponse.json({ error: "Ini bukan order Anda." }, { status: 403 });
     if (order.status !== "MENCARI_DRIVER")
       return NextResponse.json({ error: "Order sudah diambil driver, hubungi driver lewat WA untuk membatalkan." }, { status: 409 });
-    const updated = await prisma.orderOjek.update({ where: { id: order.id }, data: { status: "BATAL" } });
+    const updated = await prisma.orderOjek.update({
+      where: { id: order.id },
+      data: { status: "BATAL", tawaranDriverId: null, tawaranSampai: null },
+    });
     return NextResponse.json({ ok: true, order: updated });
   }
 
@@ -156,13 +171,25 @@ export async function PATCH(req: Request) {
     });
     if (sibuk > 0)
       return NextResponse.json({ error: "Selesaikan order yang sedang Anda antar dulu." }, { status: 409 });
-    // Atomik: hanya berhasil bila status masih MENCARI_DRIVER.
+    // Eksklusif: hanya driver yang sedang ditawari (belum kedaluwarsa)
+    // yang bisa menerima. Tidak ada lagi siapa-cepat-dia-dapat.
     const hasil = await prisma.orderOjek.updateMany({
-      where: { id: order.id, status: "MENCARI_DRIVER" },
-      data: { status: "DIAMBIL", driverId: driver.id, diambilPada: new Date() },
+      where: {
+        id: order.id, status: "MENCARI_DRIVER",
+        tawaranDriverId: driver.id, tawaranSampai: { gt: new Date() },
+      },
+      data: {
+        status: "DIAMBIL", driverId: driver.id, diambilPada: new Date(),
+        tawaranDriverId: null, tawaranSampai: null,
+      },
     });
-    if (hasil.count === 0)
-      return NextResponse.json({ error: "Order sudah diambil driver lain atau dibatalkan." }, { status: 409 });
+    if (hasil.count === 0) {
+      await prosesDispatch();
+      return NextResponse.json(
+        { error: "Order ini tidak sedang ditawarkan ke Anda — sistem membaginya bergilir ke driver online. Tunggu tawaran berikutnya di dashboard driver." },
+        { status: 409 },
+      );
+    }
     const updated = await prisma.orderOjek.findUnique({ where: { id: order.id } });
     return NextResponse.json({ ok: true, order: updated });
   }
@@ -187,11 +214,17 @@ export async function PATCH(req: Request) {
   if (aksi === "BATAL_DRIVER") {
     if (!["DIAMBIL", "DIANTAR"].includes(order.status))
       return NextResponse.json({ error: `Order berstatus ${order.status}.` }, { status: 409 });
-    // Lepas kembali ke antrean supaya driver lain bisa mengambil.
+    // Lepas kembali ke dispatch; driver ini tidak ditawari ulang.
+    const ditolak = (order.ditolakDriverIds ?? "").split(",").filter(Boolean);
+    if (!ditolak.includes(String(driver.id))) ditolak.push(String(driver.id));
     const updated = await prisma.orderOjek.update({
       where: { id: order.id },
-      data: { status: "MENCARI_DRIVER", driverId: null, diambilPada: null },
+      data: {
+        status: "MENCARI_DRIVER", driverId: null, diambilPada: null,
+        tawaranDriverId: null, tawaranSampai: null, ditolakDriverIds: ditolak.join(","),
+      },
     });
+    await prosesDispatch();
     return NextResponse.json({ ok: true, order: updated });
   }
   return NextResponse.json({ error: "Aksi tidak dikenal." }, { status: 400 });

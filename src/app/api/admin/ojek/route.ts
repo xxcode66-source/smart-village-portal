@@ -27,7 +27,7 @@ export async function GET() {
     order,
     tarif,
     menunggu: driver.filter((d) => d.status === "MENUNGGU").length,
-    orderBerjalan: order.filter((o) => ["MENCARI_DRIVER", "DIAMBIL", "DIANTAR"].includes(o.status)).length,
+    orderBerjalan: order.filter((o) => ["MENUNGGU_TOKO", "MENCARI_DRIVER", "DIAMBIL", "DIANTAR"].includes(o.status)).length,
     role: admin.role,
   });
 }

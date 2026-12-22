@@ -4,6 +4,46 @@ Sistem Informasi Manajemen & Pelayanan Desa Terintegrasi berbasis **Next.js (App
 
 > Desa: **Kasomalang Kulon, Kecamatan Kasomalang, Kabupaten Subang** — 3 dusun, 7 RW, 29 RT (Dusun 1: RW 1–2; Dusun 2: RW 3 & 6; Dusun 3: RW 4, 5, 7; rincian RT di `src/lib/wilayah.ts`). Identitas ini tampil di portal publik & kop surat, diatur lewat `.env`.
 
+## v12+v13 (23 Des 2026) — modul driver mandiri, dispatch adil, marketplace delivery + maps, navbar baru
+
+Bos bilang "gas semuanya" + navbar publik diperbaiki:
+
+- **Navbar publik dibenahi**: desktop hanya 5 menu utama (Beranda,
+  Layanan, Marketplace, Ojek Desa, Berita) + dropdown **Jelajahi**
+  (Visi & Misi, Perangkat Desa, Galeri, Agenda, Cek Status, Dashboard
+  Driver), tanpa emoji berjejer. HP: header ringkas + hamburger drawer
+  berkelompok; chip menu geser yang dobel dengan bottom nav dibuang.
+- **Dashboard driver mandiri** (`/driver`, khusus HP): tombol
+  online/offline besar, layar tawaran order hitung mundur 35 detik,
+  order aktif, riwayat, penghasilan hari ini/bulan ini/total, profil
+  motor/plat/WA. Backend khusus `/api/driver` dengan izin role driver
+  dikunci server (bukan driver/menunggu acc/ditolak ditolak). Tetap satu
+  server, satu database, satu login Portal Warga.
+- **Dispatch adil anti-rebutan**: model siapa-cepat-dia-dapat dicoret.
+  Order ditawarkan eksklusif ke **satu** driver online selama 35 detik;
+  urutan adil = paling lama tidak dapat order, lalu order hari ini
+  paling sedikit, lalu terdekat ke titik ambil. Ditolak/timeout pindah
+  ke driver berikutnya dan tidak ditawarkan ulang ke penolak. Driver
+  sibuk/offline/pemesan sendiri dilewati. Alamat persis + WA pemesan
+  hanya tampil setelah tawaran diterima.
+- **Marketplace delivery**: di detail produk ada **Pesan + Diantar
+  Driver Desa** — isi jumlah, alamat + pin titik antar, zona ongkir.
+  Pesanan masuk toko (`MENUNGGU_TOKO`); penjual menekan **Siap Diambil**
+  di panel Pesanan Delivery halaman Marketplace, lalu sistem otomatis
+  menawarkan bergilir ke driver online untuk mengambil di toko
+  (kode ambil) dan mengantar ke pembeli. Checkout dobel tidak dobel
+  (kunci idempoten). Bayar tunai: barang ke toko/driver + ongkir driver.
+- **Maps titik ambil & antar**: Leaflet + OpenStreetMap (gratis, tanpa
+  API key), pin bisa diklik/digeser, tombol Pakai Lokasi Saya, dan
+  tombol Buka/Rute di Google Maps untuk arahan jalan. Lokasi driver
+  hanya dikirim saat menekan online (bukan tracking background);
+  alamat teks + patokan tetap utama.
+- Kolom baru `order_ojek` (tawaran/dispatch, sumber marketplace, pin
+  ambil/antar, kode ambil, kunci idempoten), `driver_ojek.lat/lng`,
+  `produk_umkm.lat_toko/lng_toko`, status `MENUNGGU_TOKO`, jenis
+  `DELIVERY_MARKETPLACE`: di MySQL/XAMPP lokal jalankan sekali
+  `npx prisma db push`.
+
 ## v10 (23 Des 2026) — acc pendaftaran, bansos dikelola, QR surat, cek status, struktur organisasi, Ojek & Antar Desa
 
 Pilihan Bos dari daftar kekurangan v9.1, dieksekusi setelah Bos bilang

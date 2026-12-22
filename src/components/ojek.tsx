@@ -3,12 +3,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Kartu, Loading, StatusBadge, PesanSukses, api, fotoKeDataUrl } from "@/components/ui";
 import { rupiah, tanggalWaktu, linkWa } from "@/lib/format";
+import { PetaPin, PetaDuaPin, type Pin } from "@/components/peta";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export const LABEL_JENIS_OJEK: Record<string, string> = {
   ANTAR_ORANG: "🧍 Antar Orang",
   ANTAR_BARANG: "📦 Antar Barang",
   TITIP_BELANJA: "🛒 Titip Belanja",
+  DELIVERY_MARKETPLACE: "🍲 Delivery Marketplace",
 };
 
 /** Bunyi bel singkat + getar HP. Audio bisa diblokir browser sebelum ada
@@ -41,7 +43,8 @@ function notifikasiBrowser(judul: string, isi: string) {
 }
 
 const LABEL_STATUS_ORDER: Record<string, string> = {
-  MENCARI_DRIVER: "mencari driver",
+  MENUNGGU_TOKO: "menunggu toko siap",
+  MENCARI_DRIVER: "ditawarkan bergilir ke driver online",
   DIAMBIL: "sudah diambil driver",
   DIANTAR: "sedang diantar",
   SELESAI: "selesai",
@@ -55,7 +58,8 @@ export function KartuOrderOjek({ o, aksi }: { o: any; aksi?: React.ReactNode }) 
         <div>
           <strong className="text-emerald-950">{LABEL_JENIS_OJEK[o.jenis] ?? o.jenis}</strong>
           <span className="ml-2 font-mono text-xs font-bold text-slate-500">{o.kodeTiket}</span>
-          <p className="mt-1 text-sm text-slate-600">📍 Jemput: {o.titikJemput}</p>
+          {o.ringkasanItem && <p className="mt-1 text-sm font-semibold text-slate-700">🧺 {o.ringkasanItem}</p>}
+          <p className="mt-1 text-sm text-slate-600">📍 {o.sumber === "MARKETPLACE" ? "Ambil di toko" : "Jemput"}: {o.titikJemput}</p>
           <p className="text-sm text-slate-600">🏁 Tujuan: {o.tujuan}</p>
           {o.catatan && <p className="mt-1 text-sm text-slate-500">📝 {o.catatan}</p>}
           <p className="mt-1 text-xs text-slate-400">{tanggalWaktu(o.createdAt)}</p>
@@ -89,6 +93,9 @@ export function PanelOjek() {
   const [data, setData] = useState<any>(null);
   const [pesan, setPesan] = useState("");
   const [form, setForm] = useState({ jenis: "ANTAR_ORANG", titikJemput: "", tujuan: "", zona: "", noWaPemesan: "", catatan: "" });
+  const [pinAmbil, setPinAmbil] = useState<Pin>(null);
+  const [pinAntar, setPinAntar] = useState<Pin>(null);
+  const [tampilPeta, setTampilPeta] = useState(false);
   const [driverForm, setDriverForm] = useState({ motor: "", platNomor: "", noWa: "", fotoUrl: "" });
   const [tampilDriverForm, setTampilDriverForm] = useState(false);
   const [banner, setBanner] = useState("");
@@ -97,25 +104,21 @@ export function PanelOjek() {
   );
   const [terakhirMuat, setTerakhirMuat] = useState<Date | null>(null);
   // Baseline untuk mendeteksi perubahan antar-refresh (bukan muatan pertama).
-  const orderTersediaRef = useRef<Set<number> | null>(null);
+  const tawaranRef = useRef<number | null>(null);
   const statusOrderSayaRef = useRef<Map<number, string> | null>(null);
 
   const muat = useCallback(async () => {
     try {
       const d = await api<any>("/api/ojek");
-      // Deteksi order baru untuk driver online.
-      const tersedia: any[] = d.orderTersedia ?? [];
-      if (orderTersediaRef.current) {
-        const baru = tersedia.filter((o) => !orderTersediaRef.current!.has(o.id));
-        if (baru.length > 0) {
-          const o = baru[0];
-          const teks = `🔔 Order baru masuk! ${LABEL_JENIS_OJEK[o.jenis] ?? o.jenis} · jemput ${o.titikJemput} → ${o.tujuan} · ${rupiah(o.tarif)}. Ambil di panel driver di bawah sebelum diambil driver lain.`;
-          setBanner(teks);
-          bunyiDanGetar();
-          notifikasiBrowser("🛵 Order Ojek Desa Baru", `${o.titikJemput} → ${o.tujuan} · ${rupiah(o.tarif)}`);
-        }
+      // Deteksi tawaran eksklusif baru untuk driver online.
+      const tawaran = d.tawaranSaya ?? null;
+      if (tawaran && tawaranRef.current !== tawaran.id) {
+        const teks = `🔔 Tawaran order untuk Anda! ${LABEL_JENIS_OJEK[tawaran.jenis] ?? tawaran.jenis} · ambil di ${tawaran.titikAmbil} · ongkir ${rupiah(tawaran.tarif)}. Buka Dashboard Driver untuk menerima sebelum 35 detik habis.`;
+        setBanner(teks);
+        bunyiDanGetar();
+        notifikasiBrowser("🛵 Tawaran Order Ojek Desa", `${tawaran.titikAmbil} · ${rupiah(tawaran.tarif)}`);
       }
-      orderTersediaRef.current = new Set(tersedia.map((o) => o.id));
+      tawaranRef.current = tawaran?.id ?? null;
       // Deteksi perubahan status order saya (pemesan).
       const saya: any[] = d.orderSaya ?? [];
       if (statusOrderSayaRef.current) {
@@ -203,13 +206,13 @@ export function PanelOjek() {
       <Kartu>
         <h2 className="font-extrabold text-emerald-950">🔔 Cara Driver Tahu Ada Pesanan</h2>
         <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm leading-relaxed text-slate-600">
-          <li>Warga order → order masuk antrean <strong>Mencari Driver</strong>.</li>
-          <li>Driver yang <strong>online</strong> dan membuka halaman ini melihatnya di panel <strong>Order Menunggu Driver</strong> — halaman <strong>auto-refresh tiap 15 detik</strong>, order baru memicu <strong>banner + bunyi + getar</strong> (dan notifikasi browser bila diizinkan).</li>
-          <li>Driver menekan <strong>Ambil Order Ini</strong> (siapa cepat, dia dapat — sistem mengunci order), lalu chat WA pemesan.</li>
+          <li>Warga order → sistem <strong>membagi order secara adil</strong>: ditawarkan eksklusif ke <strong>satu driver online</strong> selama 35 detik — yang paling lama tidak dapat order didahulukan. <strong>Tidak ada rebutan siapa cepat dia dapat.</strong></li>
+          <li>Driver yang ditawari mendengar <strong>bunyi + getar</strong> di <strong>Dashboard Driver</strong> dan menekan <strong>Terima</strong> atau <strong>Tolak</strong>. Ditolak/timeout → order pindah ke driver berikutnya.</li>
+          <li>Setelah diterima, alamat persis + pin titik ambil &amp; antar + WA pemesan baru tampil ke driver itu.</li>
         </ol>
         <p className="mt-2 text-sm leading-relaxed text-slate-500">
           Catatan jujur: belum ada WA/push otomatis ke HP driver saat aplikasi tertutup — itu butuh layanan WA gateway
-          atau push notification berbayar/berizin khusus. Selama belum ada, driver online sebaiknya membiarkan halaman ini terbuka.
+          atau push notification berbayar/berizin khusus. Selama belum ada, driver online sebaiknya membiarkan Dashboard Driver terbuka.
         </p>
         <div className="mt-3 flex flex-wrap items-center gap-2">
           {izinNotif === "granted" ? (
@@ -307,8 +310,8 @@ export function PanelOjek() {
           <form className="mt-3 grid gap-3" onSubmit={async (e) => {
             e.preventDefault();
             const hasil = await kirim(
-              () => api("/api/ojek", { method: "POST", body: JSON.stringify(form) }),
-              "Order terkirim! Driver online bisa mengambilnya — pantau statusnya di Order Saya di bawah, lanjut chat WA dengan driver.",
+              () => api("/api/ojek", { method: "POST", body: JSON.stringify({ ...form, latAmbil: pinAmbil?.lat, lngAmbil: pinAmbil?.lng, latAntar: pinAntar?.lat, lngAntar: pinAntar?.lng }) }),
+              "Order terkirim! Sistem langsung menawarkannya bergilir ke driver online — pantau statusnya di Order Saya di bawah.",
             );
             if (hasil) setForm({ ...form, titikJemput: "", tujuan: "", catatan: "" });
           }}>
@@ -337,6 +340,26 @@ export function PanelOjek() {
                 <input className="input" required inputMode="tel" placeholder="08…"
                   value={form.noWaPemesan} onChange={(e) => setForm({ ...form, noWaPemesan: e.target.value })} /></div>
             </div>
+            <div className="rounded-2xl bg-teal-50/70 p-3.5 ring-1 ring-teal-100">
+              <button type="button" onClick={() => setTampilPeta((v) => !v)}
+                className="flex w-full items-center justify-between text-sm font-extrabold text-teal-900">
+                📍 Pin Titik Jemput &amp; Tujuan di Peta (disarankan)
+                <span aria-hidden>{tampilPeta ? "▴" : "▾"}</span>
+              </button>
+              {tampilPeta && (
+                <div className="mt-3 grid gap-4">
+                  <div>
+                    <p className="label">Pin Titik Jemput</p>
+                    <PetaPin pin={pinAmbil} onPin={setPinAmbil} editable label="Peta pin titik jemput" tinggi="h-48" />
+                  </div>
+                  <div>
+                    <p className="label">Pin Tujuan</p>
+                    <PetaPin pin={pinAntar} onPin={setPinAntar} editable label="Peta pin tujuan" tinggi="h-48" />
+                  </div>
+                  <p className="text-xs text-slate-500">Pin membantu driver menemukan lokasi; alamat teks + patokan di atas tetap yang utama.</p>
+                </div>
+              )}
+            </div>
             <div><label className="label">Catatan (opsional)</label>
               <textarea className="input" rows={2} placeholder="mis. barangnya 1 karung beras; titip belanja: gula 1 kg, minyak 1 liter (uang dititipkan tunai)"
                 value={form.catatan} onChange={(e) => setForm({ ...form, catatan: e.target.value })} /></div>
@@ -354,7 +377,7 @@ export function PanelOjek() {
           <ul className="space-y-3">
             {data.orderSaya.map((o: any) => (
               <KartuOrderOjek key={o.id} o={o} aksi={
-                o.status === "MENCARI_DRIVER" ? (
+                ["MENUNGGU_TOKO", "MENCARI_DRIVER"].includes(o.status) ? (
                   <button className="mt-3 rounded-xl bg-red-50 px-4 py-2.5 text-sm font-bold text-red-700 ring-1 ring-red-100 transition active:scale-95"
                     onClick={() => kirim(() => api("/api/ojek", { method: "PATCH", body: JSON.stringify({ id: o.id, aksi: "BATAL_PEMESAN" }) }), "Order dibatalkan.")}>
                     ✕ Batalkan Order
@@ -386,31 +409,25 @@ export function PanelOjek() {
                   className={`mt-3 min-h-12 rounded-2xl px-5 py-3 font-extrabold text-white shadow-sm transition active:scale-95 ${driverSaya.online ? "bg-slate-600 hover:bg-slate-700" : "bg-[#1faa55] hover:bg-[#178a44]"}`}
                   onClick={() => kirim(
                     () => api("/api/ojek/driver", { method: "PATCH", body: JSON.stringify({ online: !driverSaya.online }) }),
-                    driverSaya.online ? "Anda offline. Order baru tidak masuk ke panel Anda." : "Anda ONLINE. Order yang menunggu bisa Anda ambil di bawah.",
+                    driverSaya.online ? "Anda offline. Tawaran order berhenti masuk." : "Anda ONLINE. Order ditawarkan bergilir ke Anda — buka Dashboard Driver.",
                   )}>
                   {driverSaya.online ? "⏸️ Matikan (Offline)" : "🟢 Nyalakan (Online)"}
                 </button>
               )}
-              {(data.orderTersedia ?? []).length > 0 && (
-                <>
-                  <h3 className="mt-5 mb-2 font-extrabold text-emerald-950">📥 Order Menunggu Driver</h3>
-                  <ul className="space-y-3">
-                    {data.orderTersedia.map((o: any) => (
-                      <KartuOrderOjek key={o.id} o={o} aksi={
-                        <div className="mt-3 flex flex-wrap gap-2">
-                          <button className="min-h-11 rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-extrabold text-white transition active:scale-95"
-                            onClick={() => kirim(() => api("/api/ojek", { method: "PATCH", body: JSON.stringify({ id: o.id, aksi: "AMBIL" }) }), "Order Anda ambil. Hubungi pemesan lewat WA, lalu antar.")}>
-                            ✅ Ambil Order Ini
-                          </button>
-                          <a href={linkWa(o.noWaPemesan, `Halo, saya driver Ojek Desa untuk order ${o.kodeTiket}.`)} target="_blank" rel="noreferrer"
-                            className="inline-flex min-h-11 items-center rounded-xl bg-[#1faa55] px-4 py-2.5 text-sm font-extrabold text-white transition active:scale-95">
-                            💬 WA Pemesan
-                          </a>
-                        </div>
-                      } />
-                    ))}
-                  </ul>
-                </>
+              {data.tawaranSaya && (
+                <div role="alert" className="mt-5 rounded-2xl border-2 border-amber-400 bg-amber-50 p-4">
+                  <p className="font-extrabold text-amber-950">
+                    🔔 Ada tawaran order untuk Anda! {LABEL_JENIS_OJEK[data.tawaranSaya.jenis] ?? data.tawaranSaya.jenis} ·
+                    ambil di {data.tawaranSaya.titikAmbil} · ongkir {rupiah(data.tawaranSaya.tarif)}
+                  </p>
+                  <Link href="/driver" className="btn-amber mt-3 !px-5 !py-3">Buka Dashboard Driver — Terima/Tolak (35 dtk)</Link>
+                </div>
+              )}
+              {driverSaya.status === "AKTIF" && (
+                <Link href="/driver"
+                  className="mt-4 flex min-h-12 items-center justify-center rounded-2xl bg-teal-700 px-5 py-3 font-extrabold text-white shadow-sm transition active:scale-[0.98]">
+                  🛵 Buka Dashboard Driver (tawaran, peta, penghasilan)
+                </Link>
               )}
               {(data.orderDriver ?? []).filter((o: any) => ["DIAMBIL", "DIANTAR"].includes(o.status)).length > 0 && (
                 <>
@@ -448,7 +465,7 @@ export function PanelOjek() {
             <div className="mt-2">
               <p className="text-sm leading-relaxed text-slate-600">
                 Punya motor dan mau jadi driver ojek desa? Daftar di sini — admin desa memeriksa dulu (acc),
-                setelah itu Anda bisa online/offline sendiri dan mengambil order warga. Tarif dibayar pemesan
+                setelah itu Anda bisa online/offline sendiri dan menerima tawaran order bergilir di Dashboard Driver. Tarif dibayar pemesan
                 langsung ke Anda, tanpa potongan.
               </p>
               <button className="btn-amber mt-4 !px-5 !py-3" onClick={() => setTampilDriverForm(true)}>

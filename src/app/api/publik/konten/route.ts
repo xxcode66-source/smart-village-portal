@@ -16,7 +16,7 @@ export async function GET() {
         select: {
           id: true, namaProduk: true, kategori: true, harga: true, satuan: true, stok: true,
           deskripsi: true, gambarUrl: true, namaPenjual: true, dusun: true, rw: true, rt: true,
-          noWa: true, createdAt: true,
+          noWa: true, latToko: true, lngToko: true, createdAt: true,
         },
       }),
     ]);

@@ -2,7 +2,8 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { motion, useInView, animate, AnimatePresence } from "framer-motion";
-import { NavPublik, Kartu, GambarKonten, ModalGambarZoom } from "@/components/ui";
+import { NavPublik, Kartu, GambarKonten, ModalGambarZoom, api, StatusBadge } from "@/components/ui";
+import { PetaPin, type Pin } from "@/components/peta";
 import { rupiah, tanggal, tanggalWaktu, NAMA_DESA, KECAMATAN, KABUPATEN } from "@/lib/format";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -136,6 +137,200 @@ export function KartuBerita({ b, delay = 0, besar = false }: { b: any; delay?: n
   );
 }
 
+
+/** v13: checkout marketplace dengan delivery driver desa.
+ * Pembeli isi alamat + pin antar -> pesanan masuk toko -> toko tekan
+ * Siap Diambil -> sistem menawarkan bergilir ke driver online. */
+export function CheckoutDelivery({ p }: { p: any }) {
+  const [buka, setBuka] = useState(false);
+  const [tarif, setTarif] = useState<any[]>([]);
+  const [form, setForm] = useState({ qty: 1, alamatAntar: "", zona: "", noWaPemesan: "", catatan: "" });
+  const [pinAntar, setPinAntar] = useState<Pin>(null);
+  const [pesan, setPesan] = useState("");
+  const [mengirim, setMengirim] = useState(false);
+  const kunciRef = useRef<string>("");
+
+  useEffect(() => {
+    if (!buka || tarif.length) return;
+    fetch("/api/ojek").then((r) => r.json()).then((d) => {
+      setTarif(d.tarif ?? []);
+      setForm((f) => ({ ...f, zona: f.zona || d.tarif?.[0]?.zona || "" }));
+    }).catch(() => setTarif([]));
+  }, [buka, tarif.length]);
+
+  const zonaDipilih = tarif.find((t) => t.zona === form.zona);
+  const totalBarang = p.harga * form.qty;
+
+  async function kirim(e: React.FormEvent) {
+    e.preventDefault();
+    if (mengirim) return;
+    setMengirim(true);
+    setPesan("");
+    if (!kunciRef.current)
+      kunciRef.current = `mkt-${p.id}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    try {
+      const hasil = await api<any>("/api/marketplace/order", {
+        method: "POST",
+        body: JSON.stringify({
+          produkId: p.id, qty: form.qty, alamatAntar: form.alamatAntar, zona: form.zona,
+          noWaPemesan: form.noWaPemesan, catatan: form.catatan,
+          latAntar: pinAntar?.lat, lngAntar: pinAntar?.lng,
+          kunciIdempoten: kunciRef.current,
+        }),
+      });
+      kunciRef.current = "";
+      setPesan(`✅ Pesanan ${hasil.order.kodeTiket} masuk ke toko ${p.namaPenjual}. Begitu toko menekan "Siap Diambil", driver online ditawari bergilir untuk mengambil & mengantar ke Anda. Pantau di bagian Pesanan Delivery di halaman Marketplace.`);
+    } catch (err) {
+      setPesan(err instanceof Error ? err.message : "Gagal membuat pesanan.");
+    } finally {
+      setMengirim(false);
+    }
+  }
+
+  if (!buka) {
+    return (
+      <button type="button" onClick={() => setBuka(true)}
+        className="inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-orange-600 to-amber-600 px-5 py-4 text-base font-extrabold text-white shadow-md transition hover:shadow-lg active:scale-[0.98]">
+        🛵 Pesan + Diantar Driver Desa
+      </button>
+    );
+  }
+  return (
+    <form onSubmit={kirim} className="rounded-2xl bg-orange-50 p-4 ring-1 ring-orange-100">
+      <p className="font-extrabold text-emerald-950">🛵 Checkout Delivery — {p.namaProduk}</p>
+      <p className="mt-1 text-sm leading-relaxed text-slate-600">
+        Driver desa mengambil barang di toko <strong>{p.namaPenjual}</strong> lalu mengantar ke rumah Anda.
+        Bayar tunai: harga barang ke toko/driver + ongkir ke driver. Perlu login Portal Warga.
+      </p>
+      <div className="mt-3 grid gap-3">
+        <div className="grid grid-cols-2 gap-3">
+          <div><label className="label">Jumlah</label>
+            <input className="input" type="number" min={1} max={p.stok ?? 99} required value={form.qty}
+              onChange={(e) => setForm({ ...form, qty: Math.max(1, Number(e.target.value) || 1) })} /></div>
+          <div><label className="label">Zona Ongkir *</label>
+            <select className="input" value={form.zona} onChange={(e) => setForm({ ...form, zona: e.target.value })}>
+              {tarif.map((t) => <option key={t.zona} value={t.zona}>{t.label} — {rupiah(t.nominal)}</option>)}
+            </select></div>
+        </div>
+        <div><label className="label">Alamat Antar + Patokan *</label>
+          <textarea className="input" rows={2} required placeholder="mis. Rumah saya Dusun 2 RT 001/RW 003, sebelah musholla, pagar hijau"
+            value={form.alamatAntar} onChange={(e) => setForm({ ...form, alamatAntar: e.target.value })} /></div>
+        <div>
+          <p className="label">Pin Titik Antar di Peta (disarankan)</p>
+          <PetaPin pin={pinAntar} onPin={setPinAntar} editable label="Peta pin titik antar pembeli" tinggi="h-48" />
+        </div>
+        <div><label className="label">No. WA Saya *</label>
+          <input className="input" required inputMode="tel" placeholder="08…"
+            value={form.noWaPemesan} onChange={(e) => setForm({ ...form, noWaPemesan: e.target.value })} /></div>
+        <div><label className="label">Catatan (opsional)</label>
+          <input className="input" placeholder="mis. pedas sedang, tanpa bawang"
+            value={form.catatan} onChange={(e) => setForm({ ...form, catatan: e.target.value })} /></div>
+      </div>
+      <dl className="mt-3 space-y-1 rounded-xl bg-white p-3.5 text-sm ring-1 ring-orange-100">
+        <div className="flex justify-between"><dt className="text-slate-500">Barang {form.qty}× {rupiah(p.harga)}</dt><dd className="font-bold">{rupiah(totalBarang)}</dd></div>
+        <div className="flex justify-between"><dt className="text-slate-500">Ongkir driver</dt><dd className="font-bold">{zonaDipilih ? rupiah(zonaDipilih.nominal) : "—"}</dd></div>
+        <div className="flex justify-between border-t border-slate-100 pt-1.5"><dt className="font-extrabold text-emerald-950">Total bayar tunai</dt>
+          <dd className="text-lg font-extrabold text-orange-600">{rupiah(totalBarang + (zonaDipilih?.nominal ?? 0))}</dd></div>
+      </dl>
+      {pesan && <p role="status" className="mt-3 rounded-xl bg-white px-3.5 py-3 text-sm leading-relaxed font-semibold text-teal-900 ring-1 ring-teal-100">{pesan}</p>}
+      <div className="mt-3 flex gap-2">
+        <button disabled={mengirim} className="btn-amber flex-1 !py-3.5 disabled:opacity-50">
+          {mengirim ? "Mengirim pesanan…" : "🛵 Buat Pesanan Delivery"}
+        </button>
+        <button type="button" onClick={() => setBuka(false)} className="btn-ghost">Batal</button>
+      </div>
+    </form>
+  );
+}
+
+/** v13: pesanan delivery saya (pembeli) + pesanan masuk (penjual). */
+export function PanelPesananDelivery() {
+  const [data, setData] = useState<any>(null);
+  const [pesan, setPesan] = useState("");
+  const muat = async () => {
+    try { setData(await api<any>("/api/marketplace/order")); } catch { setData(null); }
+  };
+  useEffect(() => { muat(); }, []);
+  if (!data?.loginWarga) return null;
+  const saya: any[] = data.pesananSaya ?? [];
+  const masuk: any[] = data.pesananMasuk ?? [];
+  if (!saya.length && !masuk.length) return null;
+
+  async function aksi(id: number, aksi: string, sukses: string) {
+    setPesan("");
+    try {
+      await api("/api/marketplace/order", { method: "PATCH", body: JSON.stringify({ id, aksi }) });
+      setPesan(sukses);
+    } catch (err) {
+      setPesan(err instanceof Error ? err.message : "Gagal.");
+    }
+    await muat();
+  }
+  const kartu = (o: any, peran: "pembeli" | "penjual") => (
+    <li key={o.id} className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className="font-extrabold text-emerald-950">🧺 {o.ringkasanItem ?? "Pesanan marketplace"}
+            <span className="ml-2 font-mono text-xs font-bold text-slate-500">{o.kodeTiket}</span></p>
+          <p className="mt-1 text-sm text-slate-600">🏪 {o.titikJemput}</p>
+          <p className="text-sm text-slate-600">🏠 Antar ke: {o.tujuan}</p>
+          {peran === "penjual" && <p className="text-sm text-slate-600">🧍 Pembeli: {o.namaPemesan}</p>}
+          {o.driver && <p className="mt-1 text-sm font-semibold text-teal-800">🛵 Driver: {o.driver.nama} · {o.driver.motor} · {o.driver.platNomor}</p>}
+          {o.status === "MENUNGGU_TOKO" && peran === "pembeli" && (
+            <p className="mt-1 text-sm text-amber-800">Menunggu toko menyiapkan &amp; menekan Siap Diambil — setelah itu driver ditawari otomatis.</p>
+          )}
+          {o.status === "MENCARI_DRIVER" && (
+            <p className="mt-1 text-sm text-sky-800">Sedang ditawarkan bergilir ke driver online (anti-rebutan).</p>
+          )}
+        </div>
+        <div className="shrink-0 text-right">
+          <StatusBadge status={o.status} />
+          <p className="mt-1 font-extrabold text-orange-600">{rupiah(o.tarif)}</p>
+          <p className="text-[11px] text-slate-400">ongkir driver</p>
+        </div>
+      </div>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {peran === "penjual" && o.status === "MENUNGGU_TOKO" && (
+          <button type="button" onClick={() => aksi(o.id, "SIAP", "Siap! Sistem langsung menawarkan pesanan ini bergilir ke driver online.")}
+            className="min-h-11 rounded-xl bg-[#1faa55] px-4 py-2.5 text-sm font-extrabold text-white transition active:scale-95">
+            ✅ Siap Diambil — Panggil Driver
+          </button>
+        )}
+        {peran === "penjual" && ["MENUNGGU_TOKO", "MENCARI_DRIVER"].includes(o.status) && (
+          <button type="button" onClick={() => aksi(o.id, "BATAL_TOKO", "Pesanan dibatalkan toko.")}
+            className="min-h-11 rounded-xl bg-red-50 px-4 py-2.5 text-sm font-bold text-red-700 ring-1 ring-red-100 transition active:scale-95">
+            Batalkan (stok habis)
+          </button>
+        )}
+        {peran === "pembeli" && ["MENUNGGU_TOKO", "MENCARI_DRIVER"].includes(o.status) && (
+          <button type="button" onClick={() => aksi(o.id, "BATAL_PEMBELI", "Pesanan delivery dibatalkan.")}
+            className="min-h-11 rounded-xl bg-red-50 px-4 py-2.5 text-sm font-bold text-red-700 ring-1 ring-red-100 transition active:scale-95">
+            ✕ Batalkan Pesanan
+          </button>
+        )}
+      </div>
+    </li>
+  );
+  return (
+    <section className="mt-10">
+      <JudulSection eyebrow="Delivery Driver Desa" judul="Pesanan Delivery" sub="Pesanan marketplace yang diantar driver desa — statusnya bergerak sendiri: menunggu toko siap, ditawarkan bergilir ke driver, diantar, selesai." />
+      {pesan && <p role="status" className="mb-3 rounded-xl bg-teal-50 px-4 py-3 text-sm font-semibold text-teal-900 ring-1 ring-teal-100">{pesan}</p>}
+      {masuk.length > 0 && (
+        <>
+          <h3 className="mb-2 font-extrabold text-emerald-950">🏪 Pesanan Masuk ke Toko Saya</h3>
+          <ul className="mb-6 space-y-3">{masuk.map((o) => kartu(o, "penjual"))}</ul>
+        </>
+      )}
+      {saya.length > 0 && (
+        <>
+          <h3 className="mb-2 font-extrabold text-emerald-950">🧾 Pesanan Delivery Saya</h3>
+          <ul className="space-y-3">{saya.map((o) => kartu(o, "pembeli"))}</ul>
+        </>
+      )}
+    </section>
+  );
+}
+
 export function KartuProduk({ p, delay = 0 }: { p: any; delay?: number }) {
   const [detail, setDetail] = useState(false);
   const [zoomGambar, setZoomGambar] = useState(false);
@@ -231,7 +426,10 @@ export function KartuProduk({ p, delay = 0 }: { p: any; delay?: number }) {
                     <dd className="mt-0.5 font-bold text-emerald-950">{p.kategori}</dd>
                   </div>
                 </dl>
-                <div className="mt-6 flex flex-col gap-2 sm:flex-row">
+                <div className="mt-6">
+                  <CheckoutDelivery p={p} />
+                </div>
+                <div className="mt-3 flex flex-col gap-2 sm:flex-row">
                   <a href={linkWa} target="_blank" rel="noreferrer"
                     className="inline-flex min-h-14 flex-1 items-center justify-center gap-2 rounded-2xl bg-[#1faa55] px-5 py-4 text-base font-extrabold text-white shadow-md ring-1 ring-green-700/30 transition hover:bg-[#178a44] active:scale-[0.98]">
                     💬 Chat WA Penjual — Pesan Sekarang
@@ -240,7 +438,7 @@ export function KartuProduk({ p, delay = 0 }: { p: any; delay?: number }) {
                     🔍 Zoom Gambar
                   </button>
                 </div>
-                <p className="mt-3 text-center text-xs text-slate-400">Transaksi langsung dengan penjual warga — desa hanya menyediakan etalasenya.</p>
+                <p className="mt-3 text-center text-xs text-slate-400">Ambil sendiri/chat WA langsung ke penjual, atau pesan delivery di atas — driver desa yang mengambil di toko dan mengantar ke rumah Anda.</p>
               </div>
             </motion.div>
           </motion.div>
@@ -325,6 +523,7 @@ export function FooterPublik({ profil }: { profil?: any }) {
             <li><Link className="hover:underline" href="/layanan">Layanan Warga</Link></li>
             <li><Link className="hover:underline" href="/marketplace">Marketplace Desa</Link></li>
             <li><Link className="hover:underline" href="/ojek">Ojek &amp; Antar Desa</Link></li>
+            <li><Link className="hover:underline" href="/driver">Dashboard Driver</Link></li>
             <li><Link className="hover:underline" href="/cek-status">Cek Status Pengajuan</Link></li>
             <li><Link className="hover:underline" href="/struktur-organisasi">Struktur Organisasi</Link></li>
             <li><Link className="hover:underline" href="/dokumen-contoh">Contoh Dokumen Desa</Link></li>

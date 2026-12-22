@@ -186,8 +186,8 @@ async function main() {
   }
 
   const produkContoh = [
-    { namaProduk: "Kopi Robusta Sangrai 250 gram (Contoh)", kategori: "Makanan & Minuman", harga: 35000, satuan: "pack", stok: 40, deskripsi: "Kopi robusta sangrai medium dari kebun warga. Contoh produk marketplace — ganti dengan produk asli.", namaPenjual: "Budi Santoso (Contoh)", nikPenjual: "3200000000000001", dusun: "Dusun 1", rw: "001", rt: "001", noWa: "081200000001", status: "DISETUJUI" as const },
-    { namaProduk: "Keripik Singkong Balado 200 gram (Contoh)", kategori: "Makanan & Minuman", harga: 15000, satuan: "pack", stok: 100, deskripsi: "Keripik singkong renyah bumbu balado, produksi rumahan. Contoh produk.", namaPenjual: "Rina Prasetyo (Contoh)", dusun: "Dusun 1", rw: "002", rt: "002", noWa: "081200000002", status: "DISETUJUI" as const },
+    { namaProduk: "Kopi Robusta Sangrai 250 gram (Contoh)", kategori: "Makanan & Minuman", harga: 35000, satuan: "pack", stok: 40, deskripsi: "Kopi robusta sangrai medium dari kebun warga. Contoh produk marketplace — ganti dengan produk asli.", namaPenjual: "Budi Santoso (Contoh)", nikPenjual: "3200000000000001", latToko: -6.7195, lngToko: 107.8195, dusun: "Dusun 1", rw: "001", rt: "001", noWa: "081200000001", status: "DISETUJUI" as const },
+    { namaProduk: "Keripik Singkong Balado 200 gram (Contoh)", kategori: "Makanan & Minuman", harga: 15000, satuan: "pack", stok: 100, deskripsi: "Keripik singkong renyah bumbu balado, produksi rumahan. Contoh produk.", namaPenjual: "Rina Prasetyo (Contoh)", nikPenjual: "3200000000000005", latToko: -6.7205, lngToko: 107.8205, dusun: "Dusun 1", rw: "002", rt: "002", noWa: "081200000002", status: "DISETUJUI" as const },
     { namaProduk: "Beras Premium Hasil Panen 5 kg (Contoh)", kategori: "Hasil Tani", harga: 68000, satuan: "karung", stok: 25, deskripsi: "Beras pulen hasil panen sawah desa, digiling segar. Contoh produk.", namaPenjual: "Joko Prasetyo (Contoh)", dusun: "Dusun 1", rw: "002", rt: "002", noWa: "081200000003", status: "DISETUJUI" as const },
     { namaProduk: "Anyaman Bambu Serbaguna (Contoh)", kategori: "Kerajinan", harga: 45000, satuan: "pcs", stok: 15, deskripsi: "Anyaman bambu buatan pengrajin desa untuk wadah dan hiasan. Contoh produk.", namaPenjual: "Hj. Aminah (Contoh)", dusun: "Dusun 3", rw: "004", rt: "003", noWa: "081200000004", status: "DISETUJUI" as const },
     { namaProduk: "Jasa Servis Motor Panggilan (Contoh)", kategori: "Jasa", harga: 50000, satuan: "kunjungan", stok: null, deskripsi: "Servis ringan motor panggilan se-desa, harga mulai. Contoh produk jasa.", namaPenjual: "Rudi Hartono (Contoh)", dusun: "Dusun 1", rw: "001", rt: "001", noWa: "081200000005", status: "DISETUJUI" as const },
@@ -196,6 +196,15 @@ async function main() {
   for (const p of produkContoh) {
     const ada = await prisma.produkUmkm.findFirst({ where: { namaProduk: p.namaProduk } });
     if (!ada) await prisma.produkUmkm.create({ data: p });
+    else if ((p as { nikPenjual?: string }).nikPenjual && !ada.nikPenjual)
+      await prisma.produkUmkm.update({
+        where: { id: ada.id },
+        data: {
+          nikPenjual: (p as { nikPenjual?: string }).nikPenjual,
+          latToko: (p as { latToko?: number }).latToko ?? null,
+          lngToko: (p as { lngToko?: number }).lngToko ?? null,
+        },
+      });
   }
 
   // Contoh setoran PBB menunggu verifikasi desa: Joko (tunggakan 2025) bayar ke RT.
@@ -326,6 +335,35 @@ async function main() {
         },
       });
     }
+  }
+
+  // v12/v13 contoh: 2 driver aktif tambahan + akun warga driver/penjual
+  // (password warga123) supaya dispatch adil & delivery bisa dicoba.
+  await prisma.driverOjek.upsert({
+    where: { nik: "3200000000000012" },
+    update: {},
+    create: {
+      nik: "3200000000000012", nama: "Fitri Rahmawati (Contoh Driver)", noWa: "081200000006",
+      motor: "Yamaha NMAX (Contoh)", platNomor: "T 0002 XX", dusun: "Dusun 2", rw: "006", rt: "001",
+      status: "AKTIF" as never, online: true, lat: -6.721, lng: 107.821,
+    },
+  });
+  await prisma.driverOjek.upsert({
+    where: { nik: "3200000000000006" },
+    update: {},
+    create: {
+      nik: "3200000000000006", nama: "Agus Wijaya (Contoh Driver)", noWa: "081200000007",
+      motor: "Honda Vario (Contoh)", platNomor: "T 0003 XX", dusun: "Dusun 2", rw: "003", rt: "001",
+      status: "AKTIF" as never, online: false,
+    },
+  });
+  for (const nik of ["3200000000000011", "3200000000000012", "3200000000000005", "3200000000000006"]) {
+    await prisma.akunWarga.upsert({
+      where: { nik },
+      // Akun contoh demo: password selalu warga123 supaya bisa dicoba.
+      update: { passwordHash: hash("warga123"), status: "AKTIF" as never },
+      create: { nik, passwordHash: hash("warga123"), noHp: "081200000099" },
+    });
   }
 
   console.log("Seed selesai v10: + antrean pendaftaran contoh, struktur organisasi contoh, tarif & driver ojek contoh, penyaluran bansos contoh. " +

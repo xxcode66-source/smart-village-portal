@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { wajibWarga } from "@/lib/auth";
+import { koordinatValid } from "@/lib/dispatch";
 
 // Warga mengajukan produk UMKM sendiri -> PENDING, tampil publik setelah admin approve.
 export async function POST(req: Request) {
@@ -27,6 +28,8 @@ export async function POST(req: Request) {
       nikPenjual: warga.nik,
       dusun: penduduk.dusun, rw: penduduk.rw, rt: penduduk.rt,
       noWa: String(b.noWa).replace(/[^\d+]/g, "").slice(0, 20),
+      latToko: koordinatValid(b.latToko, b.lngToko)?.lat ?? null,
+      lngToko: koordinatValid(b.latToko, b.lngToko)?.lng ?? null,
       status: "PENDING",
     },
   });

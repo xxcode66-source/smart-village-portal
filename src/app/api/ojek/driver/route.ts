@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { wajibWarga } from "@/lib/auth";
 import { hpValid, normalisasiHp } from "@/lib/kode";
+import { prosesDispatch } from "@/lib/dispatch";
 
 // v10b: warga terdaftar mendaftar jadi driver (admin acc dulu), lalu
 // driver aktif bisa online/offline sendiri.
@@ -67,5 +68,6 @@ export async function PATCH(req: Request) {
     );
   const online = Boolean(b.online);
   const updated = await prisma.driverOjek.update({ where: { id: driver.id }, data: { online } });
+  await prosesDispatch();
   return NextResponse.json({ ok: true, online: updated.online });
 }

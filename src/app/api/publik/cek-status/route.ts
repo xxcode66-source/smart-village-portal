@@ -83,7 +83,7 @@ export async function POST(req: Request) {
       diajukanPada: o.createdAt,
       diperbaruiPada: o.updatedAt,
       timeline: [
-        { status: "MENCARI_DRIVER", pada: o.createdAt.toISOString() },
+        { status: o.sumber === "MARKETPLACE" ? "MENUNGGU_TOKO" : "MENCARI_DRIVER", pada: o.createdAt.toISOString() },
         ...(o.diambilPada ? [{ status: "DIAMBIL", pada: o.diambilPada.toISOString() }] : []),
         ...(o.selesaiPada ? [{ status: "SELESAI", pada: o.selesaiPada.toISOString() }] : []),
         ...(o.status === "BATAL" ? [{ status: "BATAL", pada: o.updatedAt.toISOString() }] : []),
