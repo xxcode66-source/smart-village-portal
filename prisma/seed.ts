@@ -366,7 +366,97 @@ async function main() {
     });
   }
 
-  console.log("Seed selesai v10: + antrean pendaftaran contoh, struktur organisasi contoh, tarif & driver ojek contoh, penyaluran bansos contoh. " +
+  // ===== v15 contoh hidup (permintaan Bos): ada warga yang bikin surat
+  // dan ada warga yang pesan ojek. Keduanya data dummy berlabel CONTOH,
+  // idempoten lewat kode tiket tetap, supaya antrean admin & halaman
+  // ojek langsung ada isinya untuk dicoba/didemokan.
+  const fotoContoh = (label: string) =>
+    "data:image/svg+xml;charset=utf-8," +
+    encodeURIComponent(
+      `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="400">` +
+        `<rect width="640" height="400" fill="#fef3c7"/>` +
+        `<rect x="24" y="24" width="592" height="352" rx="24" fill="none" stroke="#d97706" stroke-width="6" stroke-dasharray="14 10"/>` +
+        `<text x="320" y="175" text-anchor="middle" font-family="sans-serif" font-size="44" font-weight="bold" fill="#92400e">${label}</text>` +
+        `<text x="320" y="235" text-anchor="middle" font-family="sans-serif" font-size="28" fill="#92400e">CONTOH / DUMMY — BUKAN DOKUMEN ASLI</text>` +
+        `</svg>`,
+    );
+
+  // 1) Warga bikin surat: Rina Prasetyo mengajukan Surat Keterangan Usaha
+  //    dari Portal Warga -> status DIAJUKAN_WARGA, belum bernomor, masuk
+  //    antrean admin menu Surat (tab Buatan Warga) lengkap dengan foto
+  //    KTP+KK placeholder contoh dan kode tiket SRT-CTH15A.
+  const pengajuanContohAda = await prisma.suratKeluar.findUnique({
+    where: { kodeTiket: "SRT-CTH15A" },
+  });
+  if (!pengajuanContohAda) {
+    await prisma.suratKeluar.create({
+      data: {
+        kodeKlasifikasi: "517",
+        jenisSurat: "Surat Keterangan Usaha",
+        nikPemohon: "3200000000000005",
+        perihal: "Keterangan usaha warung kelontong (CONTOH pengajuan warga)",
+        isiSuratJson: {
+          keperluan: "Pengajuan KUR (contoh)",
+          catatan: "Contoh pengajuan warga dari seed demo — silakan diproses/ditolak untuk latihan.",
+          template: {
+            templateId: "usaha",
+            nilai: {
+              nama: "Rina Prasetyo",
+              nik: "3200000000000005",
+              tempatLahir: "Contoh",
+              tanggalLahir: "1982-04-18",
+              jenisKelamin: "Perempuan",
+              agama: "Islam",
+              pekerjaan: "Pedagang",
+              alamat: "Jl. Contoh No. 8, RT 002/RW 002, Dusun 1, Desa Kasomalang Kulon",
+              jenisUsaha: "warung kelontong (contoh)",
+              tempatUsaha: "Jl. Contoh No. 8, RT 002/RW 002, Dusun 1, Desa Kasomalang Kulon",
+              sejakTahun: "2018",
+              keperluan: "Pengajuan KUR (contoh)",
+            },
+            penandatangan: { jabatan: "Sekretaris Desa", nama: "Apipudin, S.IP" },
+            tanggalSurat: new Date().toISOString().slice(0, 10),
+          },
+        },
+        fotoKtp: fotoContoh("FOTO KTP"),
+        fotoKk: fotoContoh("FOTO KK"),
+        statusPengajuan: "DIAJUKAN_WARGA" as never,
+        kodeTiket: "SRT-CTH15A",
+      },
+    });
+  }
+
+  // 2) Warga pesan ojek: Budi Santoso order antar orang, sudah diambil
+  //    driver contoh Rudi Hartono -> tampil di Portal Warga Budi, di
+  //    dashboard driver Rudi, dan di admin Ojek. Kode tiket OJK-CTH15B.
+  const driverRudi = await prisma.driverOjek.findUnique({
+    where: { nik: "3200000000000011" },
+  });
+  const orderContohAda = await prisma.orderOjek.findUnique({
+    where: { kodeTiket: "OJK-CTH15B" },
+  });
+  if (!orderContohAda) {
+    await prisma.orderOjek.create({
+      data: {
+        kodeTiket: "OJK-CTH15B",
+        nikPemesan: "3200000000000001",
+        namaPemesan: "Budi Santoso",
+        noWaPemesan: "081200000001",
+        jenis: "ANTAR_ORANG" as never,
+        titikJemput: "Rumah Budi, Jl. Contoh No. 1, Dusun 1 RT 001/RW 001 (contoh)",
+        tujuan: "Kantor Desa Kasomalang Kulon (contoh)",
+        zona: "ANTAR_DUSUN",
+        tarif: 10000,
+        catatan: "Contoh order ojek warga dari seed demo.",
+        areaAntar: "Dusun 1 RT 001/RW 001",
+        status: "DIAMBIL" as never,
+        driverId: driverRudi?.id ?? null,
+        diambilPada: new Date(),
+      },
+    });
+  }
+
+  console.log("Seed selesai v15: + contoh pengajuan surat warga (Rina, SRT-CTH15A, DIAJUKAN_WARGA) & contoh order ojek warga (Budi -> driver Rudi, OJK-CTH15B, DIAMBIL). Seed selesai v10: + antrean pendaftaran contoh, struktur organisasi contoh, tarif & driver ojek contoh, penyaluran bansos contoh. " +
     " 14 penduduk dummy (12 aktif + 1 contoh pindah + 1 contoh meninggal), 9 akun perangkat, 1 akun warga, bansos, 7 SPPT PBB dummy rapi (2019-2026, 1 belum tertaut + 1 contoh mutasi), surat, jadwal, arsip, profil/berita/galeri/marketplace/setoran/laporan contoh, histori pindah/meninggal v3.");
 }
 
